@@ -28,7 +28,8 @@ Soft wood and bell tones: a pencil tap when you tick a step, a marimba chime whe
 ### Also
 - Asks your name on first launch and greets you by it (tap the greeting to change it)
 - Follows the phone's light or dark mode: a warm paper theme by day, a soft night theme after dark
-- No account, no internet permission. Everything stays on your phone
+- No account and no tracking. Your goals stay on your phone; the only internet use is a tiny check for new versions
+- **Updates itself:** when a new version is out, it offers it in the app (no GitHub hunting)
 
 ## Install
 
