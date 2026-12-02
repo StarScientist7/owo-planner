@@ -848,6 +848,8 @@ class MainActivity : Activity() {
         snd.setOnClickListener { Sound.on = !Sound.on; bindSnd(); haptic(snd); Sound.play("tick") }
         box.addView(View(this).apply { setBackgroundColor(Pal.line) }, lin(MATCH, dpi(1)))
         box.addView(snd, lin(MATCH, WRAP))
+        box.addView(pillButton("Support OWO ♥", true) { dlg.dismiss(); supportSheet() },
+            lin(MATCH, WRAP).apply { topMargin = dpi(18) })
         box.addView(pillButton("Check for updates", false) { dlg.dismiss(); checkUpdates() },
             lin(MATCH, WRAP).apply { topMargin = dpi(18) })
         box.addView(pillButton("Change my name", false) { dlg.dismiss(); askName(false) },
@@ -891,6 +893,21 @@ class MainActivity : Activity() {
         dlg.show(); f.requestFocus()
         dlg.window!!.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
             android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+    }
+
+    // ---------------------------------------------------------------- support
+    private fun supportSheet() {
+        val (dlg, box) = openSheet()
+        box.addView(label("♥", 30f, Pal.clay, Fonts.serif), lin(WRAP, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        box.addView(label("Support OWO", 30f, Pal.ink, Fonts.serif), lin(WRAP, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        box.addView(label(Support.NOTE, 15f, alpha(Pal.ink, 0.8f), Fonts.sans).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.3f) },
+            lin(MATCH, WRAP).apply { topMargin = dpi(10) })
+        box.addView(caps(Support.NETWORK.uppercase(), Pal.sage), lin(WRAP, WRAP).apply { topMargin = dpi(22) })
+        box.addView(label(Support.NUMBER, 34f, Pal.ink, Fonts.serif), lin(WRAP, WRAP).apply { topMargin = dpi(2) })
+        box.addView(pillButton("Send with MTN MoMo", true) { Support.dial(this) }, lin(MATCH, WRAP).apply { topMargin = dpi(18) })
+        box.addView(pillButton("Copy number", false) { Support.copy(this) }, lin(MATCH, WRAP).apply { topMargin = dpi(10) })
+        box.addView(label("Any amount is a big thank-you.", 14f, Pal.muted, Fonts.serifIt), lin(WRAP, WRAP).apply { topMargin = dpi(14) })
+        dlg.show()
     }
 
     // ---------------------------------------------------------------- updates

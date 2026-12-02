@@ -44,6 +44,14 @@ Kotlin, no third-party libraries. JDK 17 + Android SDK 34:
 ./gradlew assembleDebug
 ```
 
+## Support OWO ♥
+
+OWO apps are free, with no ads, made by one person in Uganda. If one of them made your day easier, a small tip helps keep them coming:
+
+**MTN Mobile Money: 0780 449828**
+
+(In the app: About → *Support OWO* copies the number and opens the MoMo menu for you.)
+
 ## Licence
 
 Code: [GPL-3.0](LICENSE). Fonts: Noto Serif Display and Lato under the SIL Open Font Licence 1.1 (see [OFL.txt](app/src/main/assets/fonts/OFL.txt)).
