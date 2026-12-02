@@ -47,7 +47,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        Pal.load(this); Fonts.load(this)
+        Pal.load(this); Fonts.load(this); Sound.init(this)
         store = Store(this)
         tab = getPreferences(MODE_PRIVATE).getInt("tab", 0)
         window.statusBarColor = Color.TRANSPARENT
@@ -288,7 +288,7 @@ class MainActivity : Activity() {
 
     private fun selectTab(i: Int) {
         if (i == tab) return
-        tab = i; expanded = -1
+        tab = i; expanded = -1; Sound.play("tick", 0.35f)
         getPreferences(MODE_PRIVATE).edit().putInt("tab", i).apply()
         placePill(true)
         list.animate().alpha(0f).setDuration(110).withEndAction {
@@ -365,7 +365,7 @@ class MainActivity : Activity() {
 
     private fun newGoal() {
         Editor(this, null, tab == 1) { g ->
-            store.goals += g; store.save()
+            store.goals += g; store.save(); Sound.play("add")
             stats.inc("created"); if (g.long) stats.inc("longCreated"); maxes(); award(500)
             val want = if (g.long) 1 else 0
             if (tab != want) selectTab(want) else render()
@@ -392,7 +392,7 @@ class MainActivity : Activity() {
         }, lin(0, WRAP, 1f))
         if (undo != null) b.addView(label("UNDO", 13f, Pal.onInk, Fonts.sansMed).apply {
             letterSpacing = 0.12f; setPadding(dpi(12), dpi(4), dpi(8), dpi(4))
-            setOnClickListener { undo(); hideBar(b) }
+            setOnClickListener { undo(); hideBar(b); Sound.play("undo") }
         })
         root.addView(b, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply {
             leftMargin = dpi(18); rightMargin = dpi(22 + 60 + 14); bottomMargin = dpi(28)
@@ -508,6 +508,7 @@ class MainActivity : Activity() {
                 row.addView(t, lin(0, WRAP, 1f).apply { leftMargin = dpi(12) })
                 row.setOnClickListener {
                     s.done = !s.done
+                    Sound.play(if (s.done) "tick" else "untick")
                     if (s.done && !s.counted) { s.counted = true; stats.inc("steps"); award(400) }
                     store.save()
                     dot.set(s.done, true); styleStep(t, s.done); haptic(row)
@@ -529,7 +530,7 @@ class MainActivity : Activity() {
                     setOnEditorActionListener { v, _, _ ->
                         val txt = v.text.toString().trim()
                         if (txt.isNotEmpty()) {
-                            g.steps += Step(txt); store.save(); maxes(); award(300)
+                            g.steps += Step(txt); store.save(); maxes(); award(300); Sound.play("add")
                             ring.set(g.progress, true); buildDetail(focusAdd = true)
                         }
                         true
@@ -593,7 +594,7 @@ class MainActivity : Activity() {
                 if (g.due >= 0) { if (Fmt.today <= g.due) stats.inc("early") else stats.inc("comeback") }
             }
             store.save(); award(1100)
-            haptic(root, true)
+            haptic(root, true); Sound.play(if (g.repeat > 0) "daily" else "complete")
             ring.color = Pal.gold; ring.done = true; ring.invalidate()
             ring.scaleX = 0.8f; ring.scaleY = 0.8f
             ring.animate().scaleX(1f).scaleY(1f).setDuration(380)
@@ -613,7 +614,7 @@ class MainActivity : Activity() {
             when (g.repeat) { 1 -> stats.max("bestDaily", g.streak); 2 -> stats.max("bestWeekly", g.streak)
                               3 -> stats.max("bestMonthly", g.streak) }
             store.save(); award(1100)
-            haptic(root, true)
+            haptic(root, true); Sound.play(if (g.repeat > 0) "daily" else "complete")
             ring.color = Pal.gold; ring.done = true; ring.invalidate()
             ring.scaleX = 0.8f; ring.scaleY = 0.8f
             ring.animate().scaleX(1f).scaleY(1f).setDuration(380)
@@ -633,7 +634,7 @@ class MainActivity : Activity() {
 
         private fun delete() {
             val idx = store.goals.indexOf(g)
-            store.goals.remove(g); store.save(); haptic(root)
+            store.goals.remove(g); store.save(); haptic(root); Sound.play("delete")
             leave {
                 showBar("Deleted “${g.title}”") {
                     store.goals.add(idx.coerceIn(0, store.goals.size), g); store.save(); render()
@@ -793,7 +794,7 @@ class MainActivity : Activity() {
         ov.addView(c, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
         root.addView(ov, FrameLayout.LayoutParams(MATCH, MATCH))
         ov.animate().alpha(1f).setDuration(300).start()
-        haptic(root, true)
+        haptic(root, true); Sound.play("keepsake")
         icon.reveal(1600)
     }
 
@@ -828,7 +829,23 @@ class MainActivity : Activity() {
         row("MADE BY", "STAR (Primeline) · Uganda 🇺🇬")
         row("PART OF", "The OWO apps")
         row("FONTS", "Noto Serif Display & Lato (SIL Open Font Licence)")
+        row("SOURCE", "github.com/StarScientist7/owo-planner")
+        (box.getChildAt(box.childCount - 1) as LinearLayout).apply {
+            (getChildAt(1) as TextView).setTextColor(Pal.sage)
+            setOnClickListener { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://github.com/StarScientist7/owo-planner"))) }
+        }
         row("YOUR DATA", "Stored only on this device, never online")
+        val snd = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dpi(12), 0, dpi(12)) }
+        snd.addView(caps("SOUNDS"), lin(dpi(96), WRAP))
+        val sv = label("", 14.5f, Pal.ink, Fonts.sans)
+        fun bindSnd() { sv.text = if (Sound.on) "On  ·  quiet when the phone is on silent" else "Off"
+            sv.setTextColor(if (Sound.on) Pal.sage else Pal.muted) }
+        bindSnd()
+        snd.addView(sv, lin(0, WRAP, 1f))
+        snd.setOnClickListener { Sound.on = !Sound.on; bindSnd(); haptic(snd); Sound.play("tick") }
+        box.addView(View(this).apply { setBackgroundColor(Pal.line) }, lin(MATCH, dpi(1)))
+        box.addView(snd, lin(MATCH, WRAP))
         box.addView(pillButton("Change my name", false) { dlg.dismiss(); askName(false) },
             lin(MATCH, WRAP).apply { topMargin = dpi(18) })
         box.addView(pillButton("Close", true) { dlg.dismiss() }, lin(MATCH, WRAP).apply { topMargin = dpi(10) })

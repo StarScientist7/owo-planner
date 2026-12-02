@@ -2,7 +2,7 @@
 
 **A calm goal planner for Android. Plan short-term and long-term goals, break them into steps, keep your streaks alive, and collect keepsakes for your discipline.**
 
-Part of the **OWO** family, alongside [OWO TIK](https://github.com/StarScientist7/owo-tik) and [OWO VOLT](https://github.com/StarScientist7/owo-volt).
+Part of the **OWO** family, alongside [OWO TIK](https://github.com/StarScientist7/owo-tik) and [OWO Volt](https://github.com/StarScientist7/owo-volt).
 
 <p align="center">
   <img src="docs/screens/goals.png" width="36%"> &nbsp; <img src="docs/screens/keepsakes.png" width="36%">
@@ -21,6 +21,9 @@ Make a goal repeat **daily, weekly or monthly**. Its steps reset each new period
 
 ### 🪶 Keepsakes
 20 fine-line keepsakes to collect, from **The Seed** (plant your first goal) to **Blaze** (a 30-day streak) and **Laurel** (finish 50 goals). Locked ones show how to earn them and how close you are. A new keepsake draws itself in gold the moment you earn it. Keepsakes are never taken away.
+
+### 🎵 Gentle sounds
+Soft wood and bell tones: a pencil tap when you tick a step, a marimba chime when a goal is done, a bell arpeggio for a new keepsake. They're synthesised from scratch by [`tools/make_sounds.py`](tools/make_sounds.py) (no recorded samples), stay quiet when the phone is on silent, and can be switched off in About.
 
 ### Also
 - Asks your name on first launch and greets you by it (tap the greeting to change it)
