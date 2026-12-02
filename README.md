@@ -1,0 +1,45 @@
+# OWO Planner
+
+**A calm goal planner for Android. Plan short-term and long-term goals, break them into steps, keep your streaks alive, and collect keepsakes for your discipline.**
+
+Part of the **OWO** family, alongside [OWO TIK](https://github.com/StarScientist7/owo-tik) and [OWO VOLT](https://github.com/StarScientist7/owo-volt).
+
+<p align="center">
+  <img src="docs/screens/goals.png" width="36%"> &nbsp; <img src="docs/screens/keepsakes.png" width="36%">
+</p>
+
+## What it does
+
+### 🎯 Short-term and long-term goals
+Give a goal a title, a line on *why it matters*, and a target date (quick picks like *1 week* or *6 months*, or any date). It shows "12 days left" and turns clay-red when a goal goes overdue.
+
+### ✅ Steps and progress rings
+Break a goal into steps. Each tick fills the goal's ring. When you mark the goal complete, the ring turns gold and the goal moves to **Done**. Delete, complete and reopen all have an **UNDO**.
+
+### 🔁 Repeating goals and streaks
+Make a goal repeat **daily, weekly or monthly**. Its steps reset each new period, it never moves to Done, and it keeps a 🔥 streak. Miss a period and the streak starts again.
+
+### 🪶 Keepsakes
+20 fine-line keepsakes to collect, from **The Seed** (plant your first goal) to **Blaze** (a 30-day streak) and **Laurel** (finish 50 goals). Locked ones show how to earn them and how close you are. A new keepsake draws itself in gold the moment you earn it. Keepsakes are never taken away.
+
+### Also
+- Asks your name on first launch and greets you by it (tap the greeting to change it)
+- Follows the phone's light or dark mode: a warm paper theme by day, a soft night theme after dark
+- No account, no internet permission. Everything stays on your phone
+
+## Install
+
+1. Download the APK from **[Releases](../../releases)**. Android 10+.
+2. Open it and allow installing from this source if Android asks.
+
+## Build it yourself
+
+Kotlin, no third-party libraries. JDK 17 + Android SDK 34:
+
+```bash
+./gradlew assembleDebug
+```
+
+## Licence
+
+Code: [GPL-3.0](LICENSE). Fonts: Noto Serif Display and Lato under the SIL Open Font Licence 1.1 (see [OFL.txt](app/src/main/assets/fonts/OFL.txt)).

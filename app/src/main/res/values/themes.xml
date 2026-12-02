@@ -1,0 +1,16 @@
+<resources>
+    <style name="App" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/paper</item>
+    </style>
+    <style name="DateLight" parent="android:Theme.Material.Light.Dialog">
+        <item name="android:colorAccent">#6B8C77</item>
+    </style>
+    <style name="DateDark" parent="android:Theme.Material.Dialog">
+        <item name="android:colorAccent">#93B7A0</item>
+    </style>
+</resources>
