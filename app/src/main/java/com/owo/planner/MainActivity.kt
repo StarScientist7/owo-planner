@@ -174,10 +174,12 @@ class MainActivity : Activity() {
         dlg.show(); field.requestFocus()
     }
 
+    override fun onPause() { Love.pause(this); super.onPause() }
+
     private var resumedOnce = false
     override fun onResume() {
         super.onResume()
-        Updater.resume(this)
+        Updater.resume(this); Love.resume(this)
         Updater.check(this, "owo-planner", false) { it?.let { r -> offerUpdate(r) } }
         if (!resumedOnce) { resumedOnce = true; return }
         // new day while the app sat in the background: reset repeating goals, refresh dates
@@ -511,7 +513,7 @@ class MainActivity : Activity() {
                 row.setOnClickListener {
                     s.done = !s.done
                     Sound.play(if (s.done) "tick" else "untick")
-                    if (s.done && !s.counted) { s.counted = true; stats.inc("steps"); award(400) }
+                    if (s.done && !s.counted) { s.counted = true; stats.inc("steps"); award(400); Love.saved(this@MainActivity) }
                     store.save()
                     dot.set(s.done, true); styleStep(t, s.done); haptic(row)
                     ring.set(g.progress, true); updateCount()
@@ -591,7 +593,7 @@ class MainActivity : Activity() {
         private fun complete() {
             g.done = true; g.doneAt = System.currentTimeMillis()
             if (!g.scored) {
-                g.scored = true; stats.inc("done"); clockStats()
+                g.scored = true; stats.inc("done"); clockStats(); Love.saved(this@MainActivity)
                 if (g.long) stats.inc("longDone")
                 if (g.due >= 0) { if (Fmt.today <= g.due) stats.inc("early") else stats.inc("comeback") }
             }
@@ -817,9 +819,10 @@ class MainActivity : Activity() {
         box.addView(label("Small steps, steady hands.", 16f, Pal.muted, Fonts.serifIt),
             lin(WRAP, WRAP).apply { topMargin = dpi(6) })
         box.addView(label("Plan short-term and long-term goals, break them into steps, keep your streaks " +
-            "alive, and collect keepsakes for your discipline. Everything stays on this phone.",
+            "alive, and collect keepsakes for your discipline.",
             14.5f, alpha(Pal.ink, 0.8f), Fonts.sans).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.25f) },
             lin(MATCH, WRAP).apply { topMargin = dpi(16) })
+        box.addView(loveCard(dlg), lin(MATCH, WRAP).apply { topMargin = dpi(16) })
         fun row(k: String, v: String) {
             val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dpi(12), 0, dpi(12)) }
             r.addView(caps(k), lin(dpi(96), WRAP))
@@ -837,7 +840,6 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
                 android.net.Uri.parse("https://github.com/StarScientist7/owo-planner"))) }
         }
-        row("YOUR DATA", "Stored only on this device, never online")
         val snd = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dpi(12), 0, dpi(12)) }
         snd.addView(caps("SOUNDS"), lin(dpi(96), WRAP))
         val sv = label("", 14.5f, Pal.ink, Fonts.sans)

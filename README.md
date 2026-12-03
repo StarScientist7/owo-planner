@@ -28,7 +28,7 @@ Soft wood and bell tones: a pencil tap when you tick a step, a marimba chime whe
 ### Also
 - Asks your name on first launch and greets you by it (tap the greeting to change it)
 - Follows the phone's light or dark mode: a warm paper theme by day, a soft night theme after dark
-- No account and no tracking. Your goals stay on your phone; the only internet use is a tiny check for new versions
+- No account. Your goals stay on your phone; the app only goes online to check for new versions and send anonymous usage counts (see [Privacy](#privacy))
 - **Updates itself:** when a new version is out, it offers it in the app (no GitHub hunting)
 
 ## Install
@@ -43,6 +43,18 @@ Kotlin, no third-party libraries. JDK 17 + Android SDK 34:
 ```bash
 ./gradlew assembleDebug
 ```
+
+## Privacy
+
+Your goals, steps, streaks and keepsakes stay on your phone. No account, no ads, no location tracking.
+
+To power the **♥ love tracker** in About (how many phones use OWO Planner right now, and ever), the app sends a few **anonymous** numbers to the OWO stats server (Google Firebase):
+
+- a random ID made on first launch (not linked to your name, number, Google account or phone serial)
+- once a day: the app version, your country (from the mobile network or SIM, not GPS), phone model, Android version, how many times you opened the app, and how many steps or goals you finished that day
+- while the app is on screen: a tiny "I'm here" ping every minute (a few KB per hour)
+
+Only the developer can read the daily numbers; other phones only see the two totals in the love tracker.
 
 ## Support OWO ♥
 
