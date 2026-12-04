@@ -34,6 +34,13 @@ class MainActivity : Activity() {
     private lateinit var list: LinearLayout
     private lateinit var summary: TextView
     private lateinit var greet: TextView
+    private lateinit var owo: Owo
+    private lateinit var scroll: ScrollView
+    private lateinit var tipSlot: FrameLayout
+    private lateinit var updSlot: FrameLayout
+    private lateinit var aboutView: View
+    private lateinit var fabView: View
+    private var entered = false
     private lateinit var stats: Stats
     private val revealQueue = ArrayDeque<Keepsake>()
     private var revealing = false
@@ -149,6 +156,7 @@ class MainActivity : Activity() {
         fun done() {
             prefs.edit().putString("name", field.text.toString().trim()).apply()
             bindGreeting(); haptic(greet); dlg.dismiss()
+            if (!entered) { entered = true; owo.postDelayed({ owo.enter() }, 900); scroll.postDelayed({ welcomeOrTip() }, 1800) }
             greet.alpha = 0f; greet.animate().alpha(1f).setDuration(500).start()
         }
         field.setOnEditorActionListener { _, _, _ -> done(); true }
@@ -174,13 +182,82 @@ class MainActivity : Activity() {
         dlg.show(); field.requestFocus()
     }
 
-    override fun onPause() { Love.pause(this); super.onPause() }
+    override fun onPause() { owo.removeCallbacks(idle); Love.pause(this); super.onPause() }
+
+    // ---------------------------------------------------------------- OWO
+    override fun onWindowFocusChanged(f: Boolean) {
+        super.onWindowFocusChanged(f)
+        if (!f || entered || !prefs.contains("name")) return          // first launch: after they've told us their name
+        entered = true
+        owo.postDelayed({ owo.enter() }, 500)
+        owo.postDelayed({ if (Tour.welcomed(this)) greetLine() }, 2600)
+        scroll.postDelayed({ welcomeOrTip() }, 1400)
+    }
+    private var lastSay = 0L; private var lastTouch = 0L; private var lastFact = 0L; private var factsThisVisit = 0
+    private fun owoSay(text: String, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastSay < 20_000) return
+        lastSay = now; owo.say(text)
+    }
+    /** a hello on opening, at most every 30 min */
+    private fun greetLine() {
+        val pr = getSharedPreferences("owo", MODE_PRIVATE)
+        if (System.currentTimeMillis() - pr.getLong("greeted", 0) < 30 * 60_000) return
+        val name = prefs.getString("name", "") ?: ""
+        val h = LocalTime.now().hour
+        val line = when {
+            store.goals.isEmpty() -> OwoLines.none()
+            h >= 22 || h < 5 -> OwoLines.late(name)
+            h < 12 -> OwoLines.morning(name)
+            h >= 17 -> OwoLines.evening(name)
+            else -> return
+        }
+        pr.edit().putLong("greeted", System.currentTimeMillis()).apply()
+        owoSay(line, force = true)
+    }
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean { lastTouch = System.currentTimeMillis(); return super.dispatchTouchEvent(e) }
+    /** idle for 45 s: a short fact (at most every 3 minutes, 3 per visit) */
+    private val idle = object : Runnable {
+        override fun run() {
+            val now = System.currentTimeMillis()
+            if (now - lastTouch > 45_000 && now - lastFact > 180_000 && factsThisVisit < 3 && hasWindowFocus()) {
+                lastFact = now; factsThisVisit++; owoSay(OwoLines.fact())
+            }
+            owo.postDelayed(this, 5_000)
+        }
+    }
+    /** test copies only: adb shell am start -f 0x20000000 -n com.owo.planner.test/com.owo.planner.MainActivity --es owo_act read */
+    private fun owoTest(i: android.content.Intent?) {
+        if (!BuildConfig.DEBUG) return
+        i?.getStringExtra("owo_name")?.let { n -> i.removeExtra("owo_name"); prefs.edit().putString("name", n).apply(); bindGreeting() }
+        val a = i?.getStringExtra("owo_act") ?: return
+        i.removeExtra("owo_act")
+        owo.postDelayed({
+            when (a) {
+                "step" -> { owo.react("step"); owoSay(OwoLines.step(2), true) }
+                "add" -> { owo.react("add"); owoSay(OwoLines.add("Read 3 books"), true) }
+                "done" -> { owo.react("done"); owoSay(OwoLines.done("Read 3 books", prefs.getString("name", "") ?: ""), true) }
+                "streak" -> { owo.react("streak"); owoSay(OwoLines.streak(5, "day"), true) }
+                "keep" -> { owo.react("keep"); owoSay(OwoLines.keep("Seedling"), true) }
+                "morning" -> owoSay(OwoLines.morning(prefs.getString("name", "") ?: ""), true)
+                "fact" -> owoSay(OwoLines.fact(), true)
+                "tour" -> tour()
+                "welcome" -> Tour.welcome(this, "OWO Planner") { tour() }
+                "tip" -> { tipSlot.removeAllViews(); tipSlot.addView(Tour.tipCard(this, scroll, (tips().firstOrNull { it.id.startsWith("promo") } ?: tips().first())),
+                    FrameLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(14) }) }
+                else -> owo.doAct(a)
+            }
+        }, 300)
+    }
+    override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); setIntent(i) }
 
     private var resumedOnce = false
     override fun onResume() {
         super.onResume()
         Updater.resume(this); Love.resume(this)
-        Updater.check(this, "owo-planner", false) { it?.let { r -> offerUpdate(r) } }
+        Updater.check(this, "owo-planner", false) { r -> updStrip(); r?.let { offerUpdate(it) } }
+        owoTest(intent)
+        lastTouch = System.currentTimeMillis(); factsThisVisit = 0; owo.removeCallbacks(idle); owo.postDelayed(idle, 5_000)
         if (!resumedOnce) { resumedOnce = true; return }
         // new day while the app sat in the background: reset repeating goals, refresh dates
         if (store.goals.map { it.rollover() }.any { it }) store.save()
@@ -192,7 +269,7 @@ class MainActivity : Activity() {
     private fun build(): View {
         root = FrameLayout(this)
         root.addView(PaperBg(this), FrameLayout.LayoutParams(MATCH, MATCH))
-        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
+        scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(col)
         root.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -211,24 +288,60 @@ class MainActivity : Activity() {
 
         val now = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE · d MMMM")).uppercase()
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(caps(now).apply { textSize = 11.5f }, lin(0, WRAP, 1f))
-        top.addView(label("i", 17f, Pal.muted, Fonts.serifIt).apply {
+        // OWO's stage: date row, greeting and summary, with OWO on a see-through layer on top
+        val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val date = caps(now).apply { textSize = 11.5f }
+        top.addView(date, lin(0, WRAP, 1f))
+        aboutView = label("i", 17f, Pal.muted, Fonts.serifIt).apply {
             gravity = Gravity.CENTER
             background = ripple(shape(0, dp(17f), dpi(1), alpha(Pal.muted, 0.5f)), dp(17f))
             contentDescription = "About"
             setOnClickListener { about() }
-        }, lin(dpi(34), dpi(34)))
-        col.addView(top, lin(MATCH, WRAP))
+        }
+        top.addView(aboutView, lin(dpi(34), dpi(34)))
+        head.addView(top, lin(MATCH, WRAP))
 
         greet = label("", 38f, Pal.ink, Fonts.serif).apply {
             setLineSpacing(0f, 0.92f)
             setOnClickListener { askName(false) }      // tap the greeting to change your name
         }
-        col.addView(greet, lin(MATCH, WRAP).apply { topMargin = dpi(10) })
+        head.addView(greet, lin(MATCH, WRAP).apply { topMargin = dpi(10) })
         bindGreeting()
 
         summary = label("", 14.5f, Pal.muted, Fonts.sans)
-        col.addView(summary, lin(MATCH, WRAP).apply { topMargin = dpi(12) })
+        head.addView(summary, lin(MATCH, WRAP).apply { topMargin = dpi(12) })
+        val stage = FrameLayout(this).apply { clipChildren = false; clipToPadding = false; translationZ = 1f }
+        stage.addView(head, FrameLayout.LayoutParams(MATCH, WRAP))
+        owo = Owo(this); stage.addView(owo, FrameLayout.LayoutParams(MATCH, MATCH))
+        col.clipChildren = false; col.clipToPadding = false
+        col.addView(stage, lin(MATCH, WRAP))
+        // floors come from the REAL text, so any name length works: a long name just shrinks or removes floor 1
+        fun inStage(v: View) = android.graphics.Rect(0, 0, v.width, v.height).also { stage.offsetDescendantRectToMyCoords(v, it) }
+        fun lastRight(v: TextView): Float { val l = v.layout ?: return inStage(v).right.toFloat()
+            return inStage(v).left + v.paddingLeft + l.getLineRight(l.lineCount - 1) }
+        fun lastBase(v: TextView): Float { val l = v.layout ?: return inStage(v).bottom.toFloat()
+            return inStage(v).top + v.paddingTop + l.getLineBaseline(l.lineCount - 1) + dp(3f) }
+        fun textBox(v: TextView): android.graphics.RectF { val r = inStage(v); val l = v.layout
+            var w = 0f; if (l != null) for (i in 0 until l.lineCount) w = maxOf(w, l.getLineRight(i))
+            return android.graphics.RectF(r.left.toFloat(), r.top.toFloat(), r.left + v.paddingLeft + (if (l != null) w else r.width().toFloat()), r.bottom.toFloat()) }
+        /** one box per line of text, so the empty space after a short last line stays usable */
+        fun lines(v: TextView): List<android.graphics.RectF> { val r = inStage(v); val l = v.layout ?: return listOf(textBox(v))
+            return (0 until l.lineCount).map { i -> android.graphics.RectF(r.left + v.paddingLeft + l.getLineLeft(i), (r.top + v.paddingTop + l.getLineTop(i)).toFloat(),
+                r.left + v.paddingLeft + l.getLineRight(i), (r.top + v.paddingTop + l.getLineBottom(i)).toFloat()) } }
+        owo.scene(
+            floors = {
+                val gap = dp(14f); val end = stage.width - dp(2f)
+                listOf(android.graphics.RectF(lastRight(greet) + gap, 0f, end, lastBase(greet)),                       // after the name
+                       android.graphics.RectF(lastRight(summary) + gap, 0f, end, lastBase(summary)),                   // after "goals in motion"
+                       android.graphics.RectF(lastRight(date) + gap, 0f, inStage(aboutView).left - dp(6f), lastBase(date) + dp(4f)))  // date row
+            },
+            hide = { android.graphics.RectF(inStage(aboutView)) },
+            avoid = { lines(greet) + listOf(textBox(summary), textBox(date)) })
+        owo.talk = { if (it.isNotEmpty()) owoSay(it) }
+        owo.hasStreak = { store.goals.any { it.repeat > 0 && it.streakNow > 0 } }
+
+        updSlot = FrameLayout(this); col.addView(updSlot, lin(MATCH, WRAP))
+        tipSlot = FrameLayout(this); col.addView(tipSlot, lin(MATCH, WRAP))
 
         col.addView(segmented(), lin(MATCH, WRAP).apply { topMargin = dpi(26); bottomMargin = dpi(20) })
 
@@ -243,6 +356,7 @@ class MainActivity : Activity() {
             contentDescription = "New goal"
             setOnClickListener { newGoal() }
         }
+        fabView = fab
         root.addView(fab, FrameLayout.LayoutParams(dpi(60), dpi(60), Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = dpi(22); bottomMargin = dpi(24)
         })
@@ -369,7 +483,7 @@ class MainActivity : Activity() {
 
     private fun newGoal() {
         Editor(this, null, tab == 1) { g ->
-            store.goals += g; store.save(); Sound.play("add")
+            store.goals += g; store.save(); Sound.play("add"); owo.react("add"); owoSay(OwoLines.add(g.title), force = true)
             stats.inc("created"); if (g.long) stats.inc("longCreated"); maxes(); award(500)
             val want = if (g.long) 1 else 0
             if (tab != want) selectTab(want) else render()
@@ -514,6 +628,7 @@ class MainActivity : Activity() {
                     s.done = !s.done
                     Sound.play(if (s.done) "tick" else "untick")
                     if (s.done && !s.counted) { s.counted = true; stats.inc("steps"); award(400); Love.saved(this@MainActivity) }
+                    if (s.done) { owo.react("step"); owoSay(OwoLines.step(g.steps.count { !it.done }), force = g.steps.all { it.done }) }
                     store.save()
                     dot.set(s.done, true); styleStep(t, s.done); haptic(row)
                     ring.set(g.progress, true); updateCount()
@@ -599,6 +714,7 @@ class MainActivity : Activity() {
             }
             store.save(); award(1100)
             haptic(root, true); Sound.play(if (g.repeat > 0) "daily" else "complete")
+            owo.react("done"); owoSay(OwoLines.done(g.title, prefs.getString("name", "") ?: ""), force = true)
             ring.color = Pal.gold; ring.done = true; ring.invalidate()
             ring.scaleX = 0.8f; ring.scaleY = 0.8f
             ring.animate().scaleX(1f).scaleY(1f).setDuration(380)
@@ -623,6 +739,7 @@ class MainActivity : Activity() {
             ring.scaleX = 0.8f; ring.scaleY = 0.8f
             ring.animate().scaleX(1f).scaleY(1f).setDuration(380)
                 .setInterpolator(android.view.animation.OvershootInterpolator(3f)).start()
+            owo.react("streak"); owoSay(OwoLines.streak(g.streak, Rec.unit[g.repeat]), force = true)
             ui.postDelayed({
                 expanded = -1; render()
                 showBar("Done ${Rec.now[g.repeat]}  ·  🔥 ${g.streak}-${Rec.unit[g.repeat]} streak") {
@@ -638,7 +755,7 @@ class MainActivity : Activity() {
 
         private fun delete() {
             val idx = store.goals.indexOf(g)
-            store.goals.remove(g); store.save(); haptic(root); Sound.play("delete")
+            store.goals.remove(g); store.save(); haptic(root); Sound.play("delete"); owoSay(OwoLines.deleted(), force = true)
             leave {
                 showBar("Deleted “${g.title}”") {
                     store.goals.add(idx.coerceIn(0, store.goals.size), g); store.save(); render()
@@ -709,6 +826,8 @@ class MainActivity : Activity() {
         return t
     }
 
+    /** for the tour's welcome sheet */
+    fun sheet() = openSheet()
     private fun openSheet(): Pair<android.app.Dialog, LinearLayout> {
         val dlg = android.app.Dialog(this)
         val r = dp(28f)
@@ -791,6 +910,7 @@ class MainActivity : Activity() {
         c.addView(pillButton("Keep it", true) {
             ov.animate().alpha(0f).setDuration(250).withEndAction {
                 root.removeView(ov); revealing = false
+                if (kicker == "NEW KEEPSAKE" && revealQueue.isEmpty()) { owo.react("keep"); owoSay(OwoLines.keep(title), force = true) }
                 if (tab == 3) render()
                 nextReveal()
             }.start()
@@ -822,7 +942,7 @@ class MainActivity : Activity() {
             "alive, and collect keepsakes for your discipline.",
             14.5f, alpha(Pal.ink, 0.8f), Fonts.sans).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.25f) },
             lin(MATCH, WRAP).apply { topMargin = dpi(16) })
-        box.addView(loveCard(dlg), lin(MATCH, WRAP).apply { topMargin = dpi(16) })
+        // love tracker card is TIK-only now; Love.kt still sends the anonymous stats for OWO STATS
         fun row(k: String, v: String) {
             val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dpi(12), 0, dpi(12)) }
             r.addView(caps(k), lin(dpi(96), WRAP))
@@ -831,7 +951,6 @@ class MainActivity : Activity() {
             box.addView(r, lin(MATCH, WRAP))
         }
         box.addView(View(this), lin(1, dpi(14)))
-        row("MADE BY", "STAR (Primeline) · Uganda 🇺🇬")
         row("PART OF", "The OWO apps")
         row("FONTS", "Noto Serif Display & Lato (SIL Open Font Licence)")
         row("SOURCE", "github.com/StarScientist7/owo-planner")
@@ -850,14 +969,71 @@ class MainActivity : Activity() {
         snd.setOnClickListener { Sound.on = !Sound.on; bindSnd(); haptic(snd); Sound.play("tick") }
         box.addView(View(this).apply { setBackgroundColor(Pal.line) }, lin(MATCH, dpi(1)))
         box.addView(snd, lin(MATCH, WRAP))
-        box.addView(pillButton("Support OWO ♥", true) { dlg.dismiss(); supportSheet() },
-            lin(MATCH, WRAP).apply { topMargin = dpi(18) })
-        box.addView(pillButton("Check for updates", false) { dlg.dismiss(); checkUpdates() },
-            lin(MATCH, WRAP).apply { topMargin = dpi(18) })
-        box.addView(pillButton("Change my name", false) { dlg.dismiss(); askName(false) },
-            lin(MATCH, WRAP).apply { topMargin = dpi(18) })
-        box.addView(pillButton("Close", true) { dlg.dismiss() }, lin(MATCH, WRAP).apply { topMargin = dpi(10) })
+        Tour.used(this, "about")
+        // About's buttons are a size smaller than the main screen's
+        fun small(t: String, filled: Boolean, click: () -> Unit) = pillButton(t, filled, click).apply {
+            textSize = 14.5f; setPadding(0, dpi(11), 0, dpi(11)) }
+        box.addView(small("Support OWO ♥", true) { dlg.dismiss(); supportSheet() },
+            lin(MATCH, WRAP).apply { topMargin = dpi(16) })
+        box.addView(small("Check for updates", false) { dlg.dismiss(); checkUpdates() },
+            lin(MATCH, WRAP).apply { topMargin = dpi(14) })
+        box.addView(small("Change my name", false) { dlg.dismiss(); askName(false) },
+            lin(MATCH, WRAP).apply { topMargin = dpi(8) })
+        box.addView(small("Show me around again", false) { dlg.dismiss(); tour() },
+            lin(MATCH, WRAP).apply { topMargin = dpi(8) })
+        box.addView(small("Close", true) { dlg.dismiss() }, lin(MATCH, WRAP).apply { topMargin = dpi(8) })
         dlg.show()
+    }
+
+    // ---------------------------------------------------------------- showing people around
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (!Tour.back()) super.onBackPressed() }
+
+    private var welcomedNow = false
+    private fun welcomeOrTip() {
+        if (welcomedNow || isFinishing) return
+        welcomedNow = true
+        if (!Tour.welcomed(this)) { Tour.welcome(this, "OWO Planner") { tour() }; return }
+        val t = Tour.pickTip(this, tips()) ?: return
+        tipSlot.addView(Tour.tipCard(this, scroll, t), FrameLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(14) })
+    }
+
+    private fun stNew() = Stop("add a goal",
+        "Tap + to add a goal: give it a why, a date if you like, and small steps. Long-term goals live on their own tab.", { listOf(fabView) })
+    private fun stTabs() = Stop("your shelves",
+        "Short and Long hold your goals, Done keeps the finished ones, and Keepsakes is where your discipline leaves its mark.", { listOf(segRow) })
+    private fun stName() = Stop("that's you",
+        "Tap your name any time to change it.", { listOf(greet) })
+    private fun stAbout() = Stop("the  i  button",
+        "Sounds on or off, updates, Support OWO, and this tour again.", { listOf(aboutView) })
+    private fun tourStops() = listOf(stNew(), stTabs(),
+        Stop("open a goal", "Tap a goal to open it: tick its steps, watch the ring fill, then Complete it. Repeating goals keep a 🔥 streak.",
+            { listOf(list) }),
+        stName(), stAbout())
+    private fun tour() { scroll.smoothScrollTo(0, 0); Tour.run(this, scroll, tourStops()) }
+
+    private fun has(pkg: String) = try { packageManager.getPackageInfo(pkg, 0); true } catch (e: Exception) { false }
+    private val site = "https://starscientist7.github.io/owo/"
+    /** OWO recommends his siblings, but only the apps this phone doesn't already have */
+    private fun promos() = listOf(
+        Triple("com.owo.tik", "promo_tik", "My friend OWO TIK saves videos and songs from TikTok and YouTube, and shows the data cost first."),
+        Triple("com.owo.buzz", "promo_buzz", "OWO Buzz is an alarm that only vibrates: wake up for that early goal without waking the whole room."),
+        Triple("com.owo.volt", "promo_volt", "OWO Volt guards your battery and tells you the moment the power goes off."),
+        Triple("com.owo.sentinel", "promo_sentinel", "If a thief swaps your SIM, OWO Sentinel quietly texts you where your phone is."),
+    ).filter { !has(it.first) }.map { (_, id, text) -> Tip(id, text, link = "Get it free →" to site) }
+
+    /** two Planner tips, then one OWO sibling, and so on */
+    private fun tips(): List<Tip> {
+        val t = listOf(
+            Tip("repeat", "Make a goal repeat daily, weekly or monthly: its steps reset each time and it keeps a 🔥 streak.", stNew()),
+            Tip("keeps", "There are 20 keepsakes to collect. Tap a locked one in Keepsakes to see how close you are.", stTabs()),
+            Tip("name", "Tap your name at the top to change what I call you.", stName()),
+            Tip("undo", "Deleted or completed something by mistake? Tap UNDO on the bar at the bottom."),
+            Tip("steps", "Big goal feeling heavy? Open it and add small steps: each tick fills the ring."),
+            Tip("about", "Tap  i  to switch sounds off, check for updates, or replay this tour.", stAbout()))
+        val pr = promos().shuffled().toMutableList(); val out = ArrayList<Tip>()
+        t.forEachIndexed { i, tip -> out += tip; if (i % 2 == 1 && pr.isNotEmpty()) out += pr.removeAt(0) }
+        return out + pr
     }
 
     /** developer code: unlock every keepsake (enter again to go back to the real ones) */
@@ -920,11 +1096,28 @@ class MainActivity : Activity() {
         box.addView(label("You have ${Updater.current(this)}.", 15f, Pal.muted, Fonts.serifIt))
         if (r.notes.isNotBlank()) box.addView(label(r.notes.replace("**", "").take(600), 14f, alpha(Pal.ink, 0.8f), Fonts.sans).apply {
             setLineSpacing(0f, 1.25f) }, lin(MATCH, WRAP).apply { topMargin = dpi(14) })
-        val info = label("%.1f MB".format(r.size / 1048576.0) + if (Updater.metered(this)) " · on mobile data" else " · on Wi-Fi", 13.5f, Pal.muted, Fonts.sans).apply { gravity = Gravity.CENTER }
+        val ready = Updater.ready(this, r)
+        val info = label(if (ready) "Already downloaded · installs in seconds"
+            else "%.1f MB".format(r.size / 1048576.0) + if (Updater.metered(this)) " · on mobile data" else " · on Wi-Fi", 13.5f, Pal.muted, Fonts.sans).apply { gravity = Gravity.CENTER }
         box.addView(info, lin(MATCH, WRAP).apply { topMargin = dpi(16) })
-        box.addView(pillButton("Update now", true) { Updater.start(this, r) { info.text = it } }, lin(MATCH, WRAP).apply { topMargin = dpi(10) })
+        box.addView(pillButton(if (ready) "Install now" else "Update now", true) { Updater.start(this, r) { info.text = it } }, lin(MATCH, WRAP).apply { topMargin = dpi(10) })
         box.addView(pillButton("Later", false) { Updater.later(this, r); dlg.dismiss() }, lin(MATCH, WRAP).apply { topMargin = dpi(10) })
+        dlg.setOnDismissListener { updStrip() }
         dlg.show()
+    }
+
+    /** after "Later": a small strip stays until they update (says "ready" once it's pre-downloaded on Wi-Fi) */
+    private fun updStrip() {
+        updSlot.removeAllViews()
+        val r = Updater.available(this) ?: return
+        val ready = Updater.ready(this, r)
+        updSlot.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dpi(16), dpi(12), dpi(14), dpi(12))
+            background = ripple(shape(alpha(Pal.sage, 0.10f), dp(18f), dpi(1), alpha(Pal.sage, 0.5f)), dp(18f))
+            addView(label("✦  Planner ${r.version} is " + (if (ready) "ready to install" else "out"), 14f, Pal.ink, Fonts.sansMed), lin(0, WRAP, 1f))
+            addView(label(if (ready) "Install →" else "Update →", 13.5f, Pal.sage, Fonts.sansMed))
+            setOnClickListener { offerUpdate(r) }
+        }, FrameLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(14) })
     }
 
     private fun checkUpdates() {
