@@ -118,6 +118,7 @@ class PaperBg(ctx: Context) : View(ctx) {
 class Ring(ctx: Context) : View(ctx) {
     var color = Pal.sage
     var done = false
+    var failed = false                   // a plan that ended with ✗: filled ring with a cross
     var showText = true
     private var shown = 0f
     private var anim: ValueAnimator? = null
@@ -150,9 +151,15 @@ class Ring(ctx: Context) : View(ctx) {
             c.drawCircle(cx, cy, s / 2 - sw / 2, fill)
             tick.color = Pal.card; tick.strokeWidth = sw * 0.9f
             path.reset()
-            path.moveTo(cx - s * 0.18f, cy + s * 0.01f)
-            path.lineTo(cx - s * 0.05f, cy + s * 0.13f)
-            path.lineTo(cx + s * 0.19f, cy - s * 0.12f)
+            if (failed) {
+                val k = s * 0.14f
+                path.moveTo(cx - k, cy - k); path.lineTo(cx + k, cy + k)
+                path.moveTo(cx + k, cy - k); path.lineTo(cx - k, cy + k)
+            } else {
+                path.moveTo(cx - s * 0.18f, cy + s * 0.01f)
+                path.lineTo(cx - s * 0.05f, cy + s * 0.13f)
+                path.lineTo(cx + s * 0.19f, cy - s * 0.12f)
+            }
             c.drawPath(path, tick)
             return
         }
@@ -199,5 +206,102 @@ class CheckDot(ctx: Context, var color: Int) : View(ctx) {
             p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.color = alpha(Pal.muted, 0.6f)
             c.drawCircle(cx, cy, s / 2 - sw, p)
         }
+    }
+}
+
+/** Notebook index tab icon: a fine-line drawing (100×100 path) with an optional gold count badge. */
+class TabIcon(ctx: Context, d: String) : View(ctx) {
+    private val path = svg(d)
+    var color = Pal.muted
+        set(v) { field = v; invalidate() }
+    var count = 0
+        set(v) { field = v; invalidate() }
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val num = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Fonts.sansMed }
+
+    override fun onDraw(c: Canvas) {
+        val s = context.dp(24f); val k = s / 100f
+        val x0 = (width - s) / 2f; val y0 = height - s - context.dp(1f)      // room above for the badge
+        c.save(); c.translate(x0, y0); c.scale(k, k)
+        line.color = color; line.strokeWidth = context.dp(1.7f) / k
+        c.drawPath(path, line); c.restore()
+        if (count > 0) {
+            val r = context.dp(8f); val cx = x0 + s + context.dp(2f); val cy = y0 + context.dp(3f)
+            dot.color = Pal.gold; c.drawCircle(cx, cy, r, dot)
+            num.color = Pal.onInk; num.textSize = context.dp(if (count > 9) 8.5f else 10f)
+            c.drawText(if (count > 99) "99" else "$count", cx, cy - (num.descent() + num.ascent()) / 2, num)
+        }
+    }
+}
+
+/** A pencil underline that sketches itself (left to right) under the chosen tab. */
+class InkLine(ctx: Context) : View(ctx) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private var frac = 1f
+    private val full = Path(); private val part = Path()
+    private var pm: PathMeasure? = null
+    fun sketch() {
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 420; interpolator = DecelerateInterpolator(1.4f)
+            addUpdateListener { frac = it.animatedValue as Float; invalidate() }
+        }.start()
+    }
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        val m = h / 2f
+        full.reset()                                    // a slightly wobbly hand stroke with a little flick at the end
+        full.moveTo(w * 0.04f, m + h * 0.12f)
+        full.cubicTo(w * 0.3f, m - h * 0.18f, w * 0.6f, m + h * 0.2f, w * 0.9f, m - h * 0.08f)
+        full.quadTo(w * 0.95f, m - h * 0.16f, w * 0.97f, m - h * 0.3f)
+        pm = PathMeasure(full, false)
+    }
+    override fun onDraw(c: Canvas) {
+        val m = pm ?: return
+        paint.color = Pal.gold; paint.strokeWidth = context.dp(2.4f)
+        part.reset(); m.getSegment(0f, m.length * frac, part, true)
+        c.drawPath(part, paint)
+    }
+}
+
+/**
+ * A hand-drawn notebook doodle for the About tiles (100×100 drawing box).
+ * [lines] in ink, [accent] in gold (dashed if [dashed]), [mark] in clay; [seal] = a filled clay wax seal (x, y, r)
+ * with a tiny heart. It sketches itself in with [sketch]: every stroke at once, like a pencil drawing it.
+ */
+class Doodle(ctx: Context, lines: String, accent: String = "", mark: String = "", private val dashed: Boolean = false,
+             private val seal: FloatArray? = null) : View(ctx) {
+    private val paths = listOf(svg(lines), svg(accent), svg(mark))
+    private val heart = svg("M-4,-1 C-4,-5 0,-5 0,-2 C0,-5 4,-5 4,-1 C4,2 0,4 0,5 C0,4 -4,2 -4,-1")
+    private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val part = Path()
+    private var frac = 1f
+    fun sketch(delay: Long = 0, ms: Long = 520) {
+        frac = 0f; invalidate()
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ms; startDelay = delay; interpolator = DecelerateInterpolator(1.3f)
+            addUpdateListener { frac = it.animatedValue as Float; invalidate() }
+        }.start()
+    }
+    private fun draw(c: Canvas, p: Path) {
+        val m = PathMeasure(p, false)
+        do { part.reset(); m.getSegment(0f, m.length * frac, part, true); c.drawPath(part, pen) } while (m.nextContour())
+    }
+    override fun onDraw(c: Canvas) {
+        val s = minOf(width, height).toFloat(); val k = s / 100f
+        c.save(); c.translate((width - s) / 2f, (height - s) / 2f); c.scale(k, k)
+        pen.strokeWidth = context.dp(1.6f) / k
+        pen.color = Pal.ink; pen.pathEffect = null; draw(c, paths[0])
+        pen.color = Pal.gold; pen.pathEffect = if (dashed) android.graphics.DashPathEffect(floatArrayOf(5f, 6f), 0f) else null; draw(c, paths[1])
+        pen.color = Pal.clay; pen.pathEffect = null; draw(c, paths[2])
+        seal?.let { (x, y, r) ->
+            val g = ((frac - 0.6f) / 0.4f).coerceIn(0f, 1f)          // the seal is pressed on last
+            if (g > 0f) {
+                fill.color = Pal.clay; c.drawCircle(x, y, r * (0.6f + 0.4f * g), fill)
+                pen.color = Pal.onInk; pen.strokeWidth = context.dp(1.1f) / k
+                c.save(); c.translate(x, y); c.scale(g, g); c.drawPath(heart, pen); c.restore()
+            }
+        }
+        c.restore()
     }
 }

@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- in-app updater: checks GitHub Releases and installs the new APK -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- to-do alarms: exact, like a clock app -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- OWO only recommends sibling apps this phone doesn't already have -->
     <queries>
@@ -13,12 +19,12 @@
         <package android:name="com.owo.sentinel" />
     </queries>
 
-    <application
+    <application android:name=".OwoApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="OWO Planner"
         android:theme="@style/App">
-        <activity android:name=".MainActivity" android:exported="true"
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -26,5 +32,29 @@
             </intent-filter>
         </activity>
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <receiver android:name=".TodoReceiver" android:exported="false" />
+        <receiver android:name=".TodoBoot" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".LoveJob" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".TodoWidget" android:exported="false" android:label="To-do list">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_todo_widget" />
+        </receiver>
+        <receiver android:name=".GoalWidget" android:exported="false" android:label="Goal in motion">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_goal_widget" />
+        </receiver>
+        <receiver android:name=".StreakWidget" android:exported="false" android:label="Streak &amp; keepsakes">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_streak_widget" />
+        </receiver>
+            <!-- Share > Send the app itself: serves the copied APK to the app the user picks -->
+        <provider android:name=".ApkProvider" android:authorities="${applicationId}.apkshare"
+            android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

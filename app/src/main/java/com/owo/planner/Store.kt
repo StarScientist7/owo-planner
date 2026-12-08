@@ -24,7 +24,9 @@ object Rec {
     fun prev(r: Int, p: Long) = if (r == 2) p - 7 else p - 1
 }
 
-class Step(var text: String, var done: Boolean = false, var counted: Boolean = false)
+class Step(var text: String, var done: Boolean = false, var counted: Boolean = false,
+           var added: Long = 0,                 // when it was added (anti-speedrun); 0 = before this was tracked
+           var failed: Boolean = false)         // step-by-step plans: this step didn't happen
 
 class Goal(
     val id: Long,
@@ -45,6 +47,11 @@ class Goal(
     var scored: Boolean = false,         // completion already counted for keepsakes
     var scoredPeriod: Long = -1,
 ) {
+    var plan = false                     // step-by-step plan: steps in order; a failed step fails the rest and the goal
+    var failed = false
+    var failReason = ""
+    var reflection = ""                  // "how did it go?" note after finishing or failing
+    val activeStep: Int get() = if (!plan || failed) -1 else steps.indexOfFirst { !it.done }
     val doneNow: Boolean get() = repeat > 0 && lastDone == Rec.cur(repeat)
     val streakNow: Int get() {
         if (repeat == 0) return 0
@@ -91,7 +98,7 @@ class Store(ctx: Context) {
                 val o = arr.getJSONObject(i)
                 val sa = o.optJSONArray("steps") ?: JSONArray()
                 val steps = MutableList(sa.length()) {
-                    val s = sa.getJSONObject(it); Step(s.getString("t"), s.optBoolean("d"), s.optBoolean("c"))
+                    val s = sa.getJSONObject(it); Step(s.getString("t"), s.optBoolean("d"), s.optBoolean("c"), s.optLong("a"), s.optBoolean("f"))
                 }
                 goals += Goal(
                     o.getLong("id"), o.getString("title"), o.optString("note"),
@@ -100,7 +107,10 @@ class Store(ctx: Context) {
                     o.optInt("repeat"), o.optLong("period", -1), o.optLong("lastDone", -1),
                     o.optInt("streak"), o.optLong("prevLastDone", -1), o.optInt("prevStreak"),
                     o.optBoolean("scored"), o.optLong("scoredPeriod", -1),
-                )
+                ).apply {
+                    plan = o.optBoolean("plan"); failed = o.optBoolean("failed")
+                    failReason = o.optString("failReason"); reflection = o.optString("reflection")
+                }
             }
         } catch (e: Exception) {
             // never lose data: keep the unreadable file aside
@@ -116,8 +126,9 @@ class Store(ctx: Context) {
             put("repeat", g.repeat); put("period", g.period); put("lastDone", g.lastDone)
             put("streak", g.streak); put("prevLastDone", g.prevLastDone); put("prevStreak", g.prevStreak)
             put("scored", g.scored); put("scoredPeriod", g.scoredPeriod)
+            put("plan", g.plan); put("failed", g.failed); put("failReason", g.failReason); put("reflection", g.reflection)
             put("steps", JSONArray().apply {
-                g.steps.forEach { put(JSONObject().put("t", it.text).put("d", it.done).put("c", it.counted)) }
+                g.steps.forEach { put(JSONObject().put("t", it.text).put("d", it.done).put("c", it.counted).put("a", it.added).put("f", it.failed)) }
             })
         })
         val tmp = File(dir, "goals.json.tmp")

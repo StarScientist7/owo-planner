@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w_todo_widget_desc">Today\'s to-dos at a glance</string>
+    <string name="w_goal_widget_desc">Your next goal\'s progress</string>
+    <string name="w_streak_widget_desc">Your best streak and keepsakes</string>
+</resources>

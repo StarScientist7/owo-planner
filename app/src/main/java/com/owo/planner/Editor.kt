@@ -26,7 +26,9 @@ class Editor(
     private var repeat = orig?.repeat ?: 0
     private lateinit var repeatChips: LinearLayout
     private lateinit var dateBox: LinearLayout
-    private val steps = orig?.steps?.map { Step(it.text, it.done) }?.toMutableList() ?: mutableListOf()
+    private val steps = orig?.steps?.map { Step(it.text, it.done, it.counted, it.added, it.failed) }?.toMutableList() ?: mutableListOf()
+    private var plan = orig?.plan ?: false
+    private lateinit var planChips: LinearLayout
     private val dlg = Dialog(a)
     private lateinit var title: EditText
     private lateinit var note: EditText
@@ -138,6 +140,9 @@ class Editor(
             isHorizontalScrollBarEnabled = false; addView(chips)
         }, lin(MATCH, WRAP))
 
+        section(box, "HOW THE STEPS WORK")
+        planChips = LinearLayout(a)
+        box.addView(planChips, lin(MATCH, WRAP))
         section(box, "STEPS")
         stepsBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         box.addView(stepsBox, lin(MATCH, WRAP))
@@ -161,7 +166,7 @@ class Editor(
             setOnClickListener { save() }
         }, lin(MATCH, WRAP).apply { topMargin = a.dpi(28) })
 
-        refreshTerm(); refreshDue(); refreshSteps(); refreshRepeat()
+        refreshTerm(); refreshDue(); refreshSteps(); refreshRepeat(); refreshPlan()
         return scroll
     }
 
@@ -210,6 +215,21 @@ class Editor(
         dateBox.visibility = if (repeat > 0) View.GONE else View.VISIBLE
     }
 
+    private fun refreshPlan() {
+        planChips.removeAllViews()
+        val acc = Pal.accent(long)
+        planChips.addView(chip("Any order", !plan, acc) { plan = false; a.haptic(planChips); refreshPlan() })
+        planChips.addView(chip("Step-by-step plan", plan, acc) { plan = true; a.haptic(planChips); refreshPlan() })
+        (planChips.parent as? LinearLayout)?.let { box ->
+            val i = box.indexOfChild(planChips)
+            val hint = box.getChildAt(i + 1) as? TextView
+            val text = if (plan) "One step at a time, in order. Each step is done ✓ or didn't happen ✗. A ✗ ends the plan." else
+                "Tick steps in any order."
+            if (hint != null && hint.tag == "planHint") hint.text = text
+            else box.addView(a.label(text, 13f, Pal.muted, Fonts.sans).apply { tag = "planHint" }, i + 1, lin(MATCH, WRAP).apply { topMargin = a.dpi(6) })
+        }
+    }
+
     private fun chip(t: String, on: Boolean, acc: Int, click: () -> Unit) =
         a.label(t, 13.5f, if (on) Pal.card else Pal.ink, Fonts.sansMed).apply {
             setPadding(a.dpi(14), a.dpi(8), a.dpi(14), a.dpi(8))
@@ -228,7 +248,7 @@ class Editor(
     private fun addStep() {
         val t = stepIn.text.toString().trim()
         if (t.isEmpty()) return
-        steps += Step(t); stepIn.setText(""); refreshSteps()
+        steps += Step(t, added = System.currentTimeMillis()); stepIn.setText(""); refreshSteps()
     }
 
     private fun refreshSteps() {
@@ -266,6 +286,7 @@ class Editor(
         }
         g.repeat = repeat
         g.period = Rec.cur(repeat)
+        g.plan = plan
         dlg.dismiss()
         onSave(g)
     }

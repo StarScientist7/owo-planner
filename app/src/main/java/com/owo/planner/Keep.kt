@@ -21,6 +21,7 @@ class Stats(ctx: Context) {
     operator fun get(k: String) = o.optInt(k)
     fun inc(k: String, n: Int = 1) { o.put(k, get(k) + n) }
     fun max(k: String, v: Int) { if (v > get(k)) o.put(k, v) }
+    fun set(k: String, v: Int) { o.put(k, v) }
     var lastActive: Long
         get() = o.optLong("lastActive", -1)
         set(v) { o.put("lastActive", v) }
@@ -45,6 +46,8 @@ object Keep {
             "M50,22 C68,36 70,66 50,78 C30,66 32,36 50,22 Z M50,38 L50,66"),
         Keepsake("feather", "First Step", "Tick off your first step", "steps", 1,
             "M28,80 C30,52 48,28 76,20 C74,48 56,70 28,80 Z M28,80 L64,36 M44,60 L36,56 M52,51 L45,45 M58,43 L54,35"),
+        Keepsake("tick", "First Tick", "Tick off your first to-do", "todos", 1,
+            "M24,30 L60,30 M24,30 L24,76 L70,76 L70,54 M36,50 L48,63 L80,22"),
         Keepsake("sprout", "Seedling", "Finish your first goal", "done", 1,
             "M50,82 L50,50 M50,62 C38,62 28,54 28,42 C40,42 50,50 50,62 M50,54 C50,42 60,32 74,32 C74,46 64,54 50,54 M32,82 L68,82"),
         Keepsake("ember", "Ember", "Keep a daily goal going 3 days in a row", "bestDaily", 3,
@@ -76,6 +79,15 @@ object Keep {
             "M16,78 L40,36 L52,54 L62,42 L84,78 Z M33,48 L39,52 L46,47 M62,42 L62,24 L74,28 L62,32"),
         Keepsake("key", "The Key", "Tick off 50 steps", "steps", 50,
             "O32,50,13 O32,50,4 M45,50 L82,50 M74,50 L74,62 M64,50 L64,59"),
+        Keepsake("clock", "Alarm Clock", "Tick off a to-do when its alarm rings", "todoAlarm", 1,
+            "O50,55,25 M50,41 L50,55 L61,63 M30,22 C23,24 19,30 19,37 M70,22 C77,24 81,30 81,37 M34,79 L28,87 M66,79 L72,87"),
+        Keepsake("broom", "Clean Sweep", "Tick off 5 to-dos in one day", "todoDayBest", 5,
+            "M74,14 L50,52 M38,46 L62,60 L52,84 C40,84 26,78 18,68 Z M30,60 L27,72 M39,65 L36,78 M48,70 L45,82"),
+        Keepsake("pencil", "The Pencil", "Tick off 10 to-dos", "todos", 10,
+            "M24,78 L30,60 L66,24 L78,36 L42,72 Z M24,78 L36,74 M60,30 L72,42 M30,60 L42,72"),
+        Keepsake("scroll", "The Scroll", "Tick off 50 to-dos", "todos", 50,
+            "M30,20 L70,20 C76,20 78,25 78,30 L78,72 M30,20 C24,20 22,25 22,29 C22,33 25,36 30,36 L30,80 L70,80 C76,80 78,76 78,72 " +
+            "M38,40 L68,40 M38,51 L68,51 M38,62 L58,62"),
         Keepsake("anchor", "Anchor", "Open your planner on 30 different days", "days", 30,
             "O50,20,6 M50,26 L50,80 M36,36 L64,36 M24,58 C26,74 38,80 50,80 C62,80 74,74 76,58 M24,58 L20,65 M24,58 L31,62 M76,58 L80,65 M76,58 L69,62"),
         Keepsake("moon", "Full Moon", "Keep a monthly goal going 3 months in a row", "bestMonthly", 3,

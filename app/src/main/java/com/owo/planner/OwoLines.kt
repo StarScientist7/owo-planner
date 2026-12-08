@@ -13,7 +13,7 @@ object OwoLines {
     private fun hi(name: String, s: String) = if (first(name).isEmpty()) s else "$s, ${first(name)}"
 
     fun step(left: Int) = when (left) {
-        0 -> pick("all steps done! tap Complete ✨", "every step ticked. finish it!")
+        0 -> pick("last step! goal complete ✨", "every step ticked. that's the goal!")
         1 -> pick("one step to go!", "almost there: one left")
         else -> pick("one step closer ✓", "nice! $left to go", "tick! keep going", "progress ✓")
     }
@@ -36,6 +36,10 @@ object OwoLines {
     fun drop() = pick("wheee!", "whoa, careful!", "my glasses!", "again! again!")
 
     fun fact() = "did you know? " + FACTS[Random.nextInt(FACTS.size)]
+    /** now and then, instead of a fact: a nudge towards the help links */
+    fun hint() = pick("psst! every tab has a ? link at the very bottom. tap it and I'll show you around",
+        "stuck? scroll to the bottom of any tab and tap ? for a mini tour",
+        "fun fact: I give mini tours! tap ? at the bottom of a tab")
     private val FACTS = listOf(
         "in a UCL study, a new habit took about 66 days on average to stick.",
         "reviewing over several days beats cramming the night before.",
