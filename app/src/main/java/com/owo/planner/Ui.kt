@@ -19,6 +19,30 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Calm "paper & ink" palette, with a night version. */
+/** Planner's perk for the Gold Crown (20 friends): a wax seal on finished goals and gold-leaf paper */
+object Perk { var on = false }
+
+/** the crown holder's wax seal: a pressed blob of red wax with a gold star, for finished goals */
+class WaxSeal(ctx: Context) : android.view.View(ctx) {
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); private val path = android.graphics.Path()
+    override fun onDraw(c: android.graphics.Canvas) {
+        val cx = width / 2f; val cy = height / 2f; val r = minOf(width, height) / 2f * 0.92f
+        path.reset()
+        for (i in 0..48) { val a = Math.PI * 2 * i / 48; val rr = r * (0.9f + 0.1f * kotlin.math.sin(a * 7 + 0.6).toFloat() * kotlin.math.cos(a * 3).toFloat())
+            val x = cx + rr * kotlin.math.cos(a).toFloat(); val y = cy + rr * kotlin.math.sin(a).toFloat(); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+        path.close()
+        p.style = android.graphics.Paint.Style.FILL
+        p.shader = android.graphics.RadialGradient(cx - r * 0.3f, cy - r * 0.35f, r * 1.3f, intArrayOf(0xFFD9534A.toInt(), 0xFFA3261F.toInt(), 0xFF6E1410.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+        c.drawPath(path, p); p.shader = null
+        p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = r * 0.07f; p.color = 0x55000000; c.drawCircle(cx, cy, r * 0.66f, p)
+        p.color = 0x40FFFFFF; p.strokeWidth = r * 0.04f; c.drawCircle(cx - r * 0.02f, cy - r * 0.03f, r * 0.66f, p)
+        p.style = android.graphics.Paint.Style.FILL; p.color = 0xFFE8C15A.toInt(); path.reset()
+        for (i in 0..9) { val a = Math.toRadians(-90.0 + 36 * i); val rr = if (i % 2 == 0) r * 0.42f else r * 0.18f
+            val x = cx + rr * kotlin.math.cos(a).toFloat(); val y = cy + rr * kotlin.math.sin(a).toFloat(); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+        path.close(); c.drawPath(path, p)
+    }
+}
+
 object Pal {
     var dark = false
     var bg = 0; var card = 0; var pill = 0; var ink = 0; var muted = 0; var line = 0
@@ -35,6 +59,11 @@ object Pal {
             bg = c(0xFFF4EEE5); card = c(0xFFFFFCF7); pill = c(0xFFFFFCF7); ink = c(0xFF2B2724)
             muted = c(0xFF8C8279); line = c(0xFFE9E0D4); sage = c(0xFF6B8C77); clay = c(0xFFB8755C)
             gold = c(0xFFB8954C); field = c(0xFFF1EADF); onInk = c(0xFFFFFCF7)
+        }
+        Perk.on = Love.friends(ctx) >= 20
+        if (Perk.on) {      // gold-leaf paper: gilded parchment, gold-edged cards
+            if (dark) { bg = c(0xFF17140E); card = c(0xFF221D14); pill = c(0xFF2E271A); line = c(0xFF5A4724); gold = c(0xFFE6C36A); field = c(0xFF2A2418) }
+            else { bg = c(0xFFF2E6CB); card = c(0xFFFFF9EA); pill = c(0xFFFFF9EA); line = c(0xFFDCC48C); gold = c(0xFFB8902E); field = c(0xFFF6EDD6) }
         }
     }
     fun accent(long: Boolean) = if (long) clay else sage

@@ -9,7 +9,7 @@ import android.graphics.Paint
 /** Planner's widgets: paper card, serif titles, sage/clay/gold ink (follows the phone's light/dark mode). */
 private fun Canvas.paper(w: Float, h: Float) = card(w, h, Pal.card, 22f, Pal.line)
 /** a watercolour wash (sage, gold, clay) soaked into the paper below [end] */
-private fun Canvas.wash(w: Float, h: Float, end: Float) = glow(w, h, h - 2f, end + 8f, intArrayOf(Pal.sage, Pal.gold, Pal.clay), 22f, 0x50)
+private fun Canvas.wash(w: Float, h: Float, end: Float) = glow(w, h, h - 2f, end + 8f, (if (Perk.on) intArrayOf(0xFFB8860B.toInt(), 0xFFFFE08A.toInt(), 0xFFB8860B.toInt()) else intArrayOf(Pal.sage, Pal.gold, Pal.clay)), 22f, 0x50)
 
 private fun openTab(c: Context, tab: Int): PendingIntent = PendingIntent.getActivity(c, 7000 + tab,
     Intent(c, MainActivity::class.java).putExtra("tab", tab).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),

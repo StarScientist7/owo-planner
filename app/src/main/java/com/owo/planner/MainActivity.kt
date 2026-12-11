@@ -270,7 +270,9 @@ class MainActivity : Activity() {
         Updater.resume(this); Love.onReply = { replySheet(it) }; Love.resume(this)
         if (Crash.unseen(this)) owo.post { if (!isFinishing) crashSheet() }
         else { val nf = Love.newFriends(this)
-            if (nf > 0) owo.post { if (!isFinishing) cheerSheet() }
+            val ks = if (wasWelcomed) Love.newKeepsake(this) else 0     // never on top of the welcome tour
+            if (ks > 0) owo.post { if (!isFinishing) keepsakeSheet(ks) }
+            else if (nf > 0) owo.post { if (!isFinishing) cheerSheet() }
             else if (wasWelcomed && Love.shouldAskInvite(this)) owo.post { if (!isFinishing) inviteAskSheet() }
             else if (wasWelcomed && !WhatsNew.shownNow && TipJar.due(this)) owo.post { if (!isFinishing) tipSheet() }
         }
@@ -564,7 +566,7 @@ class MainActivity : Activity() {
         private val acc = if (g.failed) Pal.clay else if (g.done || g.doneNow) Pal.gold else Pal.accent(g.long)
         val root = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
-            background = shape(Pal.card, dp(24f), if (Pal.dark) dpi(1) else 0, Pal.line)
+            background = shape(Pal.card, dp(24f), if (Pal.dark || Perk.on) dpi(1) else 0, Pal.line)
             elevation = if (Pal.dark) 0f else dp(2f)
             outlineSpotShadowColor = alpha(0xFF6B4E3A.toInt(), 0.35f)
             outlineAmbientShadowColor = alpha(0xFF6B4E3A.toInt(), 0.25f)
@@ -593,6 +595,7 @@ class MainActivity : Activity() {
                 lin(MATCH, WRAP).apply { topMargin = dpi(3) })
             txt.addView(meta, lin(MATCH, WRAP).apply { topMargin = dpi(3) })
             head.addView(txt, lin(0, WRAP, 1f).apply { leftMargin = dpi(16) })
+            if (Perk.on && g.done && !g.failed) head.addView(WaxSeal(this@MainActivity).apply { rotation = (g.title.hashCode() % 25).toFloat() }, lin(dpi(40), dpi(40)).apply { leftMargin = dpi(8) })   // crown holders seal their wins
             root.addView(head, lin(MATCH, WRAP))
             root.addView(detail, lin(MATCH, WRAP))
             ring.set(g.progress, false)
@@ -1349,7 +1352,8 @@ class MainActivity : Activity() {
     private fun stAbout() = Stop("share and  i ",
         "The paper plane shares OWO Planner with a friend. The  i  holds sounds on or off, updates, Support OWO, and this tour again.", { listOf(shareView, aboutView) },
         extra = "Show me the About page" to { Tour.aboutNext = true; about() })
-    private fun tourStops() = listOf(stTabs(), stHow(), stNew(), stName(), stAbout())
+    private fun stKeep() = Stop("friend keepsakes", "Friends who type your invite code earn you keepsakes: 5 friends get you the Silver Pin, 20 get you the Gold Crown plus wax seals and gold-leaf paper. Your code and how close you are live under the paper plane.", { listOf(shareView) })
+    private fun tourStops() = listOf(stTabs(), stHow(), stNew(), stName(), stKeep(), stAbout())
 
     /** switch to a tab, then start its own tour once the page has drawn */
     private fun openTour(t: Int, go: () -> Unit) { selectTab(t); ui.postDelayed({ go() }, 550) }
@@ -1388,7 +1392,8 @@ class MainActivity : Activity() {
 
     /** two Planner tips, then one OWO sibling, and so on */
     private fun tips(): List<Tip> {
-        val t = listOf(
+        val t = listOfNotNull(
+            if (Love.friends(this) >= 20) null else Tip("keepsakes", "Bring 5 friends with your invite code and you get the Silver Pin. Bring 20 for the Gold Crown and wax seals and gold-leaf paper. Bragging rights included.", stKeep()),
             Tip("repeat", "Make a goal repeat daily, weekly or monthly: its steps reset each time and it keeps a 🔥 streak.", stNew()),
             Tip("keeps", "There are ${Keep.all.size} keepsakes to collect. Tap a locked one in Keepsakes to see how close you are.", stTabs()),
             Tip("name", "Tap your name at the top to change what I call you.", stName()),
@@ -1546,6 +1551,7 @@ class MainActivity : Activity() {
     private var wasWelcomed = false     // true from the second launch on: never ask for a code on top of the welcome
 
     private fun shareSheet() {
+        Tour.used(this, "keepsakes")
         val (dlg, box) = openSheet()
         box.addView(label("Share OWO Planner", 26f, Pal.ink, Fonts.serif), lin(WRAP, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL })
         Love.myCode(this)?.let { code ->
@@ -1553,6 +1559,13 @@ class MainActivity : Activity() {
             box.addView(label(if (n > 0) "Your invite code: $code · you've brought $n friend${if (n == 1) "" else "s"} 🏆" else "Your invite code: $code. Friends type it once and you get the credit 🏆",
                 14f, Pal.ink, Fonts.sans).apply { setLineSpacing(0f, 1.25f) }, lin(MATCH, WRAP).apply { topMargin = dpi(10) })
         }
+        box.addView(android.widget.LinearLayout(this).apply { gravity = Gravity.CENTER
+            for ((t, art, need) in listOf(Triple("Silver Pin", R.drawable.keepsake_pin, 5), Triple("Gold Crown", R.drawable.keepsake_crown, 20))) { val got = Love.friends(this@MainActivity) >= need
+                addView(android.widget.ImageView(this@MainActivity).apply { setImageResource(art); alpha = if (got) 1f else 0.35f; if (!got) colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) }) }, android.widget.LinearLayout.LayoutParams(dpi(30), dpi(30)).apply { marginStart = dpi(8) })
+                addView(label(t, 14f, Pal.ink, Fonts.sans).apply { alpha = if (got) 1f else 0.35f; setPadding(dpi(6), 0, dpi(8), 0) }) }
+        }, lin(MATCH, WRAP).apply { topMargin = dpi(12) })
+        box.addView(label(Love.ladderLine(this), 13.5f, Pal.clay, Fonts.sans).apply { gravity = Gravity.CENTER }, lin(MATCH, WRAP).apply { topMargin = dpi(6) })
+        if (Love.canThankFriend(this)) box.addView(label("Got a friend's code? Type it here ›", 14.5f, Pal.clay, Fonts.sans).apply { setPadding(0, dpi(12), 0, dpi(2)); setOnClickListener { dlg.dismiss(); inviteAskSheet() } }, lin(MATCH, WRAP))
         box.addView(pillButton("Send the app itself", true) { dlg.dismiss(); if (!ShareApp.sendApk(this)) ShareApp.send(this) }, lin(MATCH, WRAP).apply { topMargin = dpi(20) })
         box.addView(label(ShareApp.offlineLine(this), 14f, Pal.muted, Fonts.sans).apply { setLineSpacing(0f, 1.25f) }, lin(MATCH, WRAP).apply { topMargin = dpi(10) })
         box.addView(label("Send a link instead", 15f, Pal.ink, Fonts.sans).apply { gravity = Gravity.CENTER; setPadding(0, dpi(16), 0, dpi(6)); setOnClickListener { dlg.dismiss(); ShareApp.send(this@MainActivity) } }, lin(MATCH, WRAP))
@@ -1625,6 +1638,20 @@ class MainActivity : Activity() {
             16f, Pal.ink, Fonts.sans).apply { setLineSpacing(0f, 1.3f) }, lin(MATCH, WRAP).apply { topMargin = dpi(12) })
         box.addView(pillButton("Send it to one more", true) { dlg.dismiss(); shareSheet() }, lin(MATCH, WRAP).apply { topMargin = dpi(20) })
         box.addView(label("Nice", 15f, Pal.muted, Fonts.sans).apply { gravity = Gravity.CENTER; setPadding(0, dpi(14), 0, dpi(6)); setOnClickListener { dlg.dismiss() } }, lin(MATCH, WRAP))
+        dlg.show()
+    }
+
+    /** a keepsake reached (5 friends = Silver Pin, 20 = Gold Crown): shown once, a proper moment */
+    private fun keepsakeSheet(tier: Int) {
+        val n = Love.friends(this)
+        val (dlg, box) = openSheet()
+        if (tier >= 20 && !Perk.on) dlg.setOnDismissListener { if (!isFinishing) recreate() }   // put the gold leaf on
+        box.addView(android.widget.ImageView(this).apply { setImageResource(if (tier >= 20) R.drawable.keepsake_crown else R.drawable.keepsake_pin); scaleX = .5f; scaleY = .5f; alpha = 0f; animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(150).setDuration(650).setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start() }, lin(dpi(150), dpi(150)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        box.addView(label(Love.keepsakeTitle(tier), 26f, Pal.ink, Fonts.serif), lin(WRAP, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        box.addView(label(Love.keepsakeLine(tier, n) + (if (tier >= 20) "\n\nPerk unlocked: gold-leaf paper, and every finished goal now gets your own wax seal. Very official. Very you." else ""),
+            16f, Pal.ink, Fonts.sans).apply { setLineSpacing(0f, 1.3f) }, lin(MATCH, WRAP).apply { topMargin = dpi(12) })
+        box.addView(pillButton("Show it off", true) { dlg.dismiss(); if (!Brag.shareKeepsake(this, tier)) shareSheet() }, lin(MATCH, WRAP).apply { topMargin = dpi(20) })
+        box.addView(label("Wear it proudly", 15f, Pal.muted, Fonts.sans).apply { gravity = Gravity.CENTER; setPadding(0, dpi(14), 0, dpi(6)); setOnClickListener { dlg.dismiss() } }, lin(MATCH, WRAP))
         dlg.show()
     }
 
