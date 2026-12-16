@@ -275,6 +275,7 @@ class MainActivity : Activity() {
             else if (nf > 0) owo.post { if (!isFinishing) cheerSheet() }
             else if (wasWelcomed && Love.shouldAskInvite(this)) owo.post { if (!isFinishing) inviteAskSheet() }
             else if (wasWelcomed && !WhatsNew.shownNow && TipJar.due(this)) owo.post { if (!isFinishing) tipSheet() }
+            else if (wasWelcomed && !WhatsNew.shownNow) Love.shareNudge(this)?.let { line -> owo.postDelayed({ if (!isFinishing) owo.say(line) }, 1800) }
         }
         Updater.check(this, "owo-planner", false) { r -> updStrip(); r?.let { offerUpdate(it) } }
         owoTest(intent)
@@ -1290,7 +1291,7 @@ class MainActivity : Activity() {
         fun small(t: String, filled: Boolean, click: () -> Unit) = pillButton(t, filled, click).apply {
             textSize = 14.5f; setPadding(0, dpi(11), 0, dpi(11)) }
         small("Support & feedback ♥", true) { dlg.dismiss(); supportSheet() }.let { b -> box.addView(b, lin(MATCH, WRAP).apply { topMargin = dpi(16) }); stops += Stop("support & feedback", "Tell OWO what you think (an idea, a bug, a kind word), straight to the person who makes it. And if OWO helps you, a small tip is welcome. Totally optional.", { listOf(b) }) }
-        box.addView(Love.shareRow(this, { t, s, c -> label(t, s, c, Fonts.sans) }, Pal.ink, Pal.muted, Pal.sage, Pal.line))
+        box.addView(Love.shareRow(this, { t, s, c -> label(t, s, c, Fonts.sans) }, Pal.ink, Pal.muted, Pal.sage, Pal.line, ask = { off -> countsOffSheet(off) }))
         // the little tools: one row of hand-drawn tiles instead of a stack of buttons (more fit later without a longer page)
         val tools = LinearLayout(this)
         val doodles = mutableListOf<Doodle>()
@@ -1575,6 +1576,15 @@ class MainActivity : Activity() {
     }
 
     /** asked once, on a new install's second launch: who sent you OWO? (credits the friend's code) */
+    /** the tiny "why" before counts go off, in Planner's own sheet style */
+    private fun countsOffSheet(off: () -> Unit) {
+        val (dlg, box) = openSheet()
+        box.addView(label("Before you switch off…", 26f, Pal.ink, Fonts.serif), lin(WRAP, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        box.addView(label(Love.WHY, 15f, Pal.ink, Fonts.sans).apply { setLineSpacing(0f, 1.3f) }, lin(MATCH, WRAP).apply { topMargin = dpi(12) })
+        box.addView(pillButton("Keep sharing ♥", true) { dlg.dismiss() }, lin(MATCH, WRAP).apply { topMargin = dpi(18) })
+        box.addView(label("Switch off", 15f, Pal.muted, Fonts.sans).apply { gravity = Gravity.CENTER; setPadding(0, dpi(14), 0, dpi(6)); setOnClickListener { dlg.dismiss(); off() } }, lin(MATCH, WRAP))
+        dlg.show()
+    }
     private fun inviteAskSheet() {
         Love.askedInvite(this)
         val (dlg, box) = openSheet()

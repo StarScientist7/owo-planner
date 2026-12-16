@@ -19,8 +19,8 @@ android {
         applicationId = "com.owo.planner"
         minSdk = 29
         targetSdk = 34
-        versionCode = 14
-        versionName = "2.2.1"
+        versionCode = 15
+        versionName = "2.2.2"
     }
     signingConfigs {
         if (keyProps.containsKey("storeFile")) create("release") {
