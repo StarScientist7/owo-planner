@@ -1290,6 +1290,7 @@ class MainActivity : Activity() {
         fun small(t: String, filled: Boolean, click: () -> Unit) = pillButton(t, filled, click).apply {
             textSize = 14.5f; setPadding(0, dpi(11), 0, dpi(11)) }
         small("Support & feedback ♥", true) { dlg.dismiss(); supportSheet() }.let { b -> box.addView(b, lin(MATCH, WRAP).apply { topMargin = dpi(16) }); stops += Stop("support & feedback", "Tell OWO what you think (an idea, a bug, a kind word), straight to the person who makes it. And if OWO helps you, a small tip is welcome. Totally optional.", { listOf(b) }) }
+        box.addView(Love.shareRow(this, { t, s, c -> label(t, s, c, Fonts.sans) }, Pal.ink, Pal.muted, Pal.sage, Pal.line))
         // the little tools: one row of hand-drawn tiles instead of a stack of buttons (more fit later without a longer page)
         val tools = LinearLayout(this)
         val doodles = mutableListOf<Doodle>()
@@ -1699,10 +1700,9 @@ class MainActivity : Activity() {
         box.addView(label("Support OWO", 30f, Pal.ink, Fonts.serif), lin(WRAP, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL })
         box.addView(label(Support.NOTE, 15f, alpha(Pal.ink, 0.8f), Fonts.sans).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.3f) },
             lin(MATCH, WRAP).apply { topMargin = dpi(10) })
-        box.addView(caps(Support.NETWORK.uppercase(), Pal.sage), lin(WRAP, WRAP).apply { topMargin = dpi(22) })
-        box.addView(label(Support.NUMBER, 34f, Pal.ink, Fonts.serif), lin(WRAP, WRAP).apply { topMargin = dpi(2) })
-        box.addView(pillButton("Send with MTN MoMo", true) { Support.dial(this) }, lin(MATCH, WRAP).apply { topMargin = dpi(18) })
-        box.addView(pillButton("Copy number", false) { Support.copy(this) }, lin(MATCH, WRAP).apply { topMargin = dpi(10) })
+        box.addView(label(Support.SOON, 14.5f, alpha(Pal.ink, 0.8f), Fonts.sans).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.25f) },
+            lin(MATCH, WRAP).apply { topMargin = dpi(16) })
+        box.addView(pillButton("Tell a friend", true) { dlg.dismiss(); shareSheet() }, lin(MATCH, WRAP).apply { topMargin = dpi(18) })
         box.addView(label("Any amount is a big thank-you.", 14f, Pal.muted, Fonts.serifIt), lin(WRAP, WRAP).apply { topMargin = dpi(14) })
         dlg.show()
     }
