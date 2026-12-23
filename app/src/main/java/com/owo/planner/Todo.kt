@@ -114,5 +114,5 @@ class TodoReceiver : BroadcastReceiver() {
 
 /** alarms are forgotten when the phone restarts (or the app updates): set them again */
 class TodoBoot : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) = Todos.armAll(c)
+    override fun onReceive(c: Context, i: Intent) { Todos.armAll(c); Streaks.schedule(c) }
 }

@@ -54,6 +54,7 @@ class MainActivity : Activity() {
     private val segIcons = ArrayList<TabIcon>()
     private val cards = ArrayList<Card>()
     private var bar: View? = null
+    private var navB = 0   // nav-bar height on Android 15+ (edge to edge), else 0
     private val ui = Handler(Looper.getMainLooper())
 
     override fun onCreate(b: Bundle?) {
@@ -69,7 +70,7 @@ class MainActivity : Activity() {
         if (!Pal.dark) f = f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         window.decorView.systemUiVisibility = f
         setContentView(build())
-        store.goals.forEach { it.rollover() }; store.save()
+        store.goals.forEach { it.rollover() }; store.save(); ui.postDelayed({ shieldNews() }, 3500)
         stats = Stats(this)
         if (stats.fresh) seedStats()
         countDay()
@@ -181,6 +182,8 @@ class MainActivity : Activity() {
         dlg.window!!.apply {
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
             setLayout(MATCH, WRAP); setGravity(Gravity.BOTTOM)
+        if (android.os.Build.VERSION.SDK_INT >= 35) { val t0 = box; val pb0 = t0.paddingBottom   // Android 15+ (edge to edge): keep the sheet clear of the nav bar and keyboard
+            decorView.setOnApplyWindowInsetsListener { v, ins -> t0.setPadding(t0.paddingLeft, t0.paddingTop, t0.paddingRight, pb0 + ins.getInsets(android.view.WindowInsets.Type.navigationBars() or android.view.WindowInsets.Type.ime()).bottom); v.onApplyWindowInsets(ins) } }
             setWindowAnimations(android.R.style.Animation_InputMethod); setDimAmount(0.45f)
             setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
@@ -188,7 +191,7 @@ class MainActivity : Activity() {
         dlg.show(); field.requestFocus()
     }
 
-    override fun onPause() { owo.removeCallbacks(idle); Love.onReply = null; Love.pause(this); Widgets.refresh(this); super.onPause() }
+    override fun onPause() { owo.removeCallbacks(idle); Love.onReply = null; Love.pause(this); Widgets.refresh(this); Streaks.clear(this); Streaks.schedule(this); super.onPause() }
 
     // ---------------------------------------------------------------- OWO
     override fun onWindowFocusChanged(f: Boolean) {
@@ -265,6 +268,13 @@ class MainActivity : Activity() {
     }
 
     private var resumedOnce = false
+    /** STREAK SHIELD (Planner feature #5): OWO tells you when one saved a streak */
+    private fun shieldNews() {
+        val g = store.goals.firstOrNull { it.shieldNews } ?: return
+        store.goals.forEach { it.shieldNews = false }; store.save()
+        owo.react("streak"); owoSay("🛡 Shield used! You missed a ${Rec.unit[g.repeat]}, but your ${g.streak}-${Rec.unit[g.repeat]} streak on “${g.title.take(24)}” lives on.", force = true)
+    }
+
     override fun onResume() {
         super.onResume()
         Updater.resume(this); Love.onReply = { replySheet(it) }; Love.resume(this)
@@ -284,6 +294,7 @@ class MainActivity : Activity() {
         todos = Todos.load(this)
         // new day while the app sat in the background: reset repeating goals, refresh dates
         if (store.goals.map { it.rollover() }.any { it }) store.save()
+        shieldNews()
         countDay(); award()
         if (expanded == -1L) render()
     }
@@ -304,8 +315,12 @@ class MainActivity : Activity() {
         }
         root.addView(scrim, FrameLayout.LayoutParams(MATCH, 0))
         root.setOnApplyWindowInsetsListener { _, ins ->
-            col.setPadding(dpi(22), dpi(26) + ins.systemWindowInsetTop, dpi(22), dpi(130))
+            // Android 15+ draws under the nav bar: lift the list end, the + button and the undo bar clear of it
+            navB = if (android.os.Build.VERSION.SDK_INT >= 35) ins.systemWindowInsetBottom else 0
+            col.setPadding(dpi(22), dpi(26) + ins.systemWindowInsetTop, dpi(22), dpi(130) + navB)
             scrim.layoutParams = scrim.layoutParams.apply { height = ins.systemWindowInsetTop + dpi(18) }
+            if (::fabView.isInitialized) fabView.let { f -> f.layoutParams = (f.layoutParams as FrameLayout.LayoutParams).apply { bottomMargin = dpi(24) + navB } }
+            bar?.let { b -> b.layoutParams = (b.layoutParams as FrameLayout.LayoutParams).apply { bottomMargin = dpi(28) + navB } }
             ins
         }
 
@@ -386,7 +401,7 @@ class MainActivity : Activity() {
         }
         fabView = fab
         root.addView(fab, FrameLayout.LayoutParams(dpi(60), dpi(60), Gravity.BOTTOM or Gravity.END).apply {
-            rightMargin = dpi(22); bottomMargin = dpi(24)
+            rightMargin = dpi(22); bottomMargin = dpi(24) + navB
         })
         return root
     }
@@ -548,7 +563,7 @@ class MainActivity : Activity() {
             setOnClickListener { undo(); hideBar(b); Sound.play("undo") }
         })
         root.addView(b, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply {
-            leftMargin = dpi(18); rightMargin = dpi(22 + 60 + 14); bottomMargin = dpi(28)
+            leftMargin = dpi(18); rightMargin = dpi(22 + 60 + 14); bottomMargin = dpi(28) + navB
         })
         bar = b
         b.translationY = dp(90f); b.alpha = 0f
@@ -608,7 +623,14 @@ class MainActivity : Activity() {
             if (g.repeat > 0) {
                 val s = g.streakNow
                 val fire = if (s > 0) "  ·  🔥 $s-${Rec.unit[g.repeat]} streak" else ""
-                meta.text = (if (g.doneNow) "Done ${Rec.now[g.repeat]}" else "Repeats ${Rec.adverb[g.repeat]}") + fire
+                val st = g.strength.takeIf { g.hist.size >= 3 }?.let { "  ·  💪 $it%" } ?: ""
+                val sh = if (g.shields > 0) "  ·  🛡" else ""
+                meta.text = when {
+                    g.multi && g.doneNow -> "Done this week (${g.sessWeek} of ${g.times})"
+                    g.multi -> "${g.sessWeek} of ${g.times} this week" + if (g.todayDone) " · done today" else ""
+                    g.doneNow -> "Done ${Rec.now[g.repeat]}"
+                    else -> "Repeats ${Rec.adverb[g.repeat]}"
+                } + fire + st + sh
                 meta.setTextColor(Pal.muted)
                 return
             }
@@ -646,6 +668,14 @@ class MainActivity : Activity() {
                 detail.addView(caps("DIDN'T HAPPEN", Pal.clay))
                 detail.addView(label(g.failReason.ifBlank { "No reason given." }, 14.5f, alpha(Pal.ink, 0.78f), Fonts.serifIt),
                     lin(MATCH, WRAP).apply { topMargin = dpi(4); bottomMargin = dpi(14) })
+            }
+            // HISTORY CALENDAR (Planner feature #4)
+            if (g.repeat > 0) {
+                detail.addView(caps(when (g.repeat) { 1 -> "LAST 5 WEEKS"; 2 -> if (g.multi) "LAST 5 WEEKS" else "LAST 20 WEEKS"; else -> "LAST 12 MONTHS" }))
+                detail.addView(HistoryGrid(this@MainActivity, g), lin(MATCH, WRAP).apply { topMargin = dpi(6); bottomMargin = dpi(4) })
+                val line = listOfNotNull("Strength ${g.strength}%".takeIf { g.hist.size >= 3 }, if (g.shields > 0) "🛡 shield ready: one missed ${Rec.unit[g.repeat]} won't break the streak" else null)
+                if (line.isNotEmpty()) detail.addView(label(line.joinToString("  ·  "), 12.5f, Pal.muted, Fonts.sans), lin(MATCH, WRAP).apply { bottomMargin = dpi(14) })
+                else detail.addView(View(this@MainActivity), lin(1, dpi(10)))
             }
             if (g.done) {
                 detail.addView(caps("HOW IT WENT"))
@@ -716,8 +746,11 @@ class MainActivity : Activity() {
             if (!g.done) actions.addView(ghost("Edit") { edit() })
             actions.addView(ghost("Delete") { delete() })
             actions.addView(View(this@MainActivity), lin(0, 1, 1f))
-            val off = g.done || g.doneNow
+            val off = g.done || g.doneNow || g.todayDone
             val btnText = when {
+                g.multi && g.todayDone -> "Not done today"
+                g.multi && g.doneNow -> "Week done ✓"
+                g.multi -> "Done today"
                 g.repeat > 0 && g.doneNow -> "Not done yet"
                 g.repeat > 0 -> "Done ${Rec.now[g.repeat]}"
                 g.failed -> "Try again"
@@ -729,6 +762,8 @@ class MainActivity : Activity() {
                 background = ripple(if (off) shape(0, dp(20f), dpi(1), Pal.line) else shape(acc, dp(20f)), dp(20f))
                 setOnClickListener {
                     when {
+                        g.multi && g.todayDone -> { undoSession(); haptic(this); render() }
+                        g.multi && g.doneNow -> {}
                         g.repeat > 0 && g.doneNow -> { g.unmarkDone(); store.save(); haptic(this); render() }
                         g.repeat > 0 -> completeRepeat()
                         g.failed -> tryAgain()
@@ -822,7 +857,7 @@ class MainActivity : Activity() {
         private fun autoFinish() {
             if (g.done || g.doneNow || g.steps.isEmpty() || !g.steps.all { it.done }) return
             ui.postDelayed({
-                if (!g.done && !g.doneNow && g.steps.all { it.done }) { if (g.repeat > 0) completeRepeat() else complete() }
+                if (!g.done && !g.doneNow && !g.todayDone && g.steps.all { it.done }) { if (g.repeat > 0) completeRepeat() else complete() }
             }, 550)
         }
 
@@ -851,7 +886,22 @@ class MainActivity : Activity() {
             }, 650)
         }
 
+        private fun undoSession() {
+            val d = java.time.LocalDate.now().toEpochDay()
+            val wasWeek = g.doneNow; g.sess.remove(d)
+            if (wasWeek && g.sessWeek < g.times) g.unmarkDone()
+            store.save()
+        }
         private fun completeRepeat() {
+            if (g.multi) {                                  // "3 times a week": today counts; the week is done when enough days are
+                val d = java.time.LocalDate.now().toEpochDay(); if (d !in g.sess) g.sess += d
+                if (g.sessWeek < g.times || g.doneNow) {
+                    store.save(); haptic(root, true); Sound.play("daily"); owo.react("done")
+                    ui.postDelayed({ expanded = -1; render()
+                        showBar("${g.sessWeek} of ${g.times} this week  ·  ${g.times - g.sessWeek} to go") { undoSession(); render() } }, 400)
+                    return
+                }
+            }
             g.markDone()
             if (g.scoredPeriod != g.lastDone && realGoal(g)) { g.scoredPeriod = g.lastDone; stats.inc("done"); clockStats() }
             when (g.repeat) { 1 -> stats.max("bestDaily", g.streak); 2 -> stats.max("bestWeekly", g.streak)
@@ -1075,6 +1125,7 @@ class MainActivity : Activity() {
             t.at = at; saveTodos(); Todos.arm(this, t); dlg.dismiss(); render(); Sound.play("add")
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                 requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)   // the alarm shows as a notification
+            else if (onTimeDue()) onTimeSheet()
             showBar("Alarm set for ${whenText(at)}", null)
         }, lin(MATCH, WRAP).apply { topMargin = dpi(18) })
         if (t.at > 0) box.addView(pillButton("No alarm", false) {
@@ -1159,6 +1210,8 @@ class MainActivity : Activity() {
         dlg.window!!.apply {
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
             setLayout(MATCH, WRAP); setGravity(Gravity.BOTTOM)
+        if (android.os.Build.VERSION.SDK_INT >= 35) { val t0 = box; val pb0 = t0.paddingBottom   // Android 15+ (edge to edge): keep the sheet clear of the nav bar and keyboard
+            decorView.setOnApplyWindowInsetsListener { v, ins -> t0.setPadding(t0.paddingLeft, t0.paddingTop, t0.paddingRight, pb0 + ins.getInsets(android.view.WindowInsets.Type.navigationBars() or android.view.WindowInsets.Type.ime()).bottom); v.onApplyWindowInsets(ins) } }
             setWindowAnimations(android.R.style.Animation_InputMethod); setDimAmount(0.45f)
             setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
@@ -1268,12 +1321,7 @@ class MainActivity : Activity() {
         box.addView(View(this), lin(1, dpi(14)))
         row("PART OF", "The OWO apps")
         row("FONTS", "Noto Serif Display & Lato (SIL Open Font Licence)")
-        row("SOURCE", "github.com/StarScientist7/owo-planner")
-        (box.getChildAt(box.childCount - 1) as LinearLayout).apply {
-            (getChildAt(1) as TextView).setTextColor(Pal.sage)
-            setOnClickListener { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                android.net.Uri.parse("https://github.com/StarScientist7/owo-planner"))) }
-        }
+        // SOURCE row removed (STAR, 2026-12-23: Play builds; the code stays public on GitHub)
         val snd = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dpi(12), 0, dpi(12)) }
         snd.addView(caps("SOUNDS"), lin(dpi(96), WRAP))
         val sv = label("", 14.5f, Pal.ink, Fonts.sans)
@@ -1585,6 +1633,28 @@ class MainActivity : Activity() {
         box.addView(label("Switch off", 15f, Pal.muted, Fonts.sans).apply { gravity = Gravity.CENTER; setPadding(0, dpi(14), 0, dpi(6)); setOnClickListener { dlg.dismiss(); off() } }, lin(MATCH, WRAP))
         dlg.show()
     }
+    /** Play build: no alarm-clock right, so ask once for "Alarms & reminders" (without it a to-do can ring a few minutes late) */
+    private fun onTimeDue(): Boolean = Build.VERSION.SDK_INT >= 31 &&
+        !getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms() &&
+        !getSharedPreferences("ui", MODE_PRIVATE).getBoolean("onTimeAsked", false)
+
+    private fun onTimeSheet() {
+        getSharedPreferences("ui", MODE_PRIVATE).edit().putBoolean("onTimeAsked", true).apply()
+        val (dlg, box) = openSheet()
+        box.addView(label("Ring right on time? ⏰", 26f, Pal.ink, Fonts.serif).apply { gravity = Gravity.CENTER }, lin(MATCH, WRAP))
+        box.addView(label("Your phone lets OWO ring to-dos to the minute only if you say so. Tap below, then switch on " +
+            "\"Allow setting alarms and reminders\". Without it, a reminder can arrive a few minutes late. OWO hates being late.",
+            15f, Pal.ink, Fonts.sans).apply { setLineSpacing(0f, 1.3f) }, lin(MATCH, WRAP).apply { topMargin = dpi(12) })
+        box.addView(pillButton("Allow on-time alarms", true) {
+            dlg.dismiss()
+            val pkg = android.net.Uri.parse("package:$packageName")
+            try { startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg)) }
+            catch (_: Exception) { startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)) }
+        }, lin(MATCH, WRAP).apply { topMargin = dpi(16) })
+        box.addView(label("A few minutes late is fine", 15f, Pal.muted, Fonts.sans).apply { gravity = Gravity.CENTER; setPadding(0, dpi(14), 0, dpi(6)); setOnClickListener { dlg.dismiss() } }, lin(MATCH, WRAP))
+        dlg.show()
+    }
+
     private fun inviteAskSheet() {
         Love.askedInvite(this)
         val (dlg, box) = openSheet()

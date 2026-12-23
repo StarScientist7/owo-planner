@@ -33,6 +33,7 @@
         </activity>
         <receiver android:name=".UpdateReceiver" android:exported="false" />
         <receiver android:name=".TodoReceiver" android:exported="false" />
+        <receiver android:name=".StreakReceiver" android:exported="false" />
         <receiver android:name=".TodoBoot" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

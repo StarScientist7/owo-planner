@@ -24,6 +24,8 @@ class Editor(
     private var long = orig?.long ?: startLong
     private var due = orig?.due ?: -1L
     private var repeat = orig?.repeat ?: 0
+    private var times = orig?.times ?: 1
+    private val timesChips by lazy { LinearLayout(a) }
     private lateinit var repeatChips: LinearLayout
     private lateinit var dateBox: LinearLayout
     private val steps = orig?.steps?.map { Step(it.text, it.done, it.counted, it.added, it.failed) }?.toMutableList() ?: mutableListOf()
@@ -48,6 +50,8 @@ class Editor(
             setBackgroundDrawable(ColorDrawable(0))
             setLayout(MATCH, WRAP)
             setGravity(Gravity.BOTTOM)
+        if (android.os.Build.VERSION.SDK_INT >= 35) { val t0 = (dlg.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)); val pb0 = t0.paddingBottom   // Android 15+ (edge to edge): keep the sheet clear of the nav bar and keyboard
+            decorView.setOnApplyWindowInsetsListener { v, ins -> t0.setPadding(t0.paddingLeft, t0.paddingTop, t0.paddingRight, pb0 + ins.getInsets(android.view.WindowInsets.Type.navigationBars() or android.view.WindowInsets.Type.ime()).bottom); v.onApplyWindowInsets(ins) } }
             setWindowAnimations(android.R.style.Animation_InputMethod)
             setDimAmount(0.35f)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
@@ -123,6 +127,7 @@ class Editor(
         box.addView(HorizontalScrollView(a).apply {
             isHorizontalScrollBarEnabled = false; addView(repeatChips)
         }, lin(MATCH, WRAP))
+        box.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(timesChips) }, lin(MATCH, WRAP).apply { topMargin = a.dpi(6) })
 
         dateBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         box.addView(dateBox, lin(MATCH, WRAP))
@@ -211,6 +216,10 @@ class Editor(
         Rec.names.forEachIndexed { i, n ->
             repeatChips.addView(chip(n, repeat == i, acc) { repeat = i; a.haptic(repeatChips); refreshRepeat() })
         }
+        // "3 times a week": weekly goals pick how many days
+        timesChips.removeAllViews()
+        if (repeat == 2) for (n in 1..6) timesChips.addView(chip(if (n == 1) "Once a week" else "$n× a week", times == n, acc) { times = n; a.haptic(timesChips); refreshRepeat() })
+        timesChips.visibility = if (repeat == 2) View.VISIBLE else View.GONE
         // a repeating goal has no finish line, so no target date
         dateBox.visibility = if (repeat > 0) View.GONE else View.VISIBLE
     }
@@ -281,10 +290,11 @@ class Editor(
         val g = if (orig == null) Goal(System.currentTimeMillis(), t, n, long, d, steps)
         else orig.apply {
             title = t; note = n; long = this@Editor.long; due = d
-            if (this.repeat != this@Editor.repeat) { lastDone = -1; streak = 0; prevLastDone = -1; prevStreak = 0 }
+            if (this.repeat != this@Editor.repeat || this.times != this@Editor.times) { lastDone = -1; streak = 0; prevLastDone = -1; prevStreak = 0; sess.clear() }
             this.steps.clear(); this.steps += this@Editor.steps
         }
         g.repeat = repeat
+        g.times = if (repeat == 2) times else 1
         g.period = Rec.cur(repeat)
         g.plan = plan
         dlg.dismiss()
