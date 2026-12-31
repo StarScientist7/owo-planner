@@ -19,7 +19,7 @@
         <package android:name="com.owo.sentinel" />
     </queries>
 
-    <application android:name=".OwoApp"
+    <application android:enableOnBackInvokedCallback="false" android:name=".OwoApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="OWO Planner"
